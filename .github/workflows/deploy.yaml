@@ -6,20 +6,18 @@ on:
       - main
     paths-ignore:
       - "deploy/classroom-eks/**"
-      - "apps/team4/**"
       - "docs/**"
   pull_request:
     branches:
       - main
     paths-ignore:
       - "deploy/classroom-eks/**"
-      - "apps/team4/**"
       - "docs/**"
 
 env:
   # 12월 3일 서버 이전: AWS ECR 대신 dev와 같은 이미지 창고(docker.minq.live)의 main 태그를 쓴다
   IMAGE_NAME: docker.minq.live/team4/idea-support-server
-  KUSTOMIZATIONS: deploy/classroom-eks/apps/team4/kustomization.yaml apps/team4/kustomization.yaml
+  KUSTOMIZATIONS: deploy/classroom-eks/apps/team4/kustomization.yaml
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
