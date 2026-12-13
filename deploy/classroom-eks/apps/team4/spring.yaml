@@ -32,7 +32,7 @@ spec:
             - name: SPRING_PROFILES_ACTIVE
               value: prod
             - name: DB_HOST
-              value: jdbc:mysql://mysql.team.svc.cluster.local:3306/idea_support?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+              value: jdbc:mysql://mysql.team.svc.cluster.local:3306/idea_team4_main?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
