@@ -6,4 +6,4 @@ resources:
   - spring.yaml
 images:
   - name: docker.minq.live/team4/idea-support-server
-    digest: sha256:eee6f2775aaf93c15e45ba1296eba1bfe6413e388625a14ccd9b108e7173f93f
+    digest: sha256:aef7506d49568def22528f7cb9b5bb5831ab9af781c5c3b709365bdc7868646e
