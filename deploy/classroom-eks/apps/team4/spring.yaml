@@ -36,17 +36,21 @@ spec:
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: mysql-auth
-                  key: MYSQL_USER
+                  name: spring-auth
+                  key: DB_USERNAME
             - name: DB_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: mysql-auth
-                  key: MYSQL_PASSWORD
+                  name: spring-auth
+                  key: DB_PASSWORD
             - name: JAVA_TOOL_OPTIONS
               value: -XX:MaxRAMPercentage=70.0 -Dfile.encoding=UTF-8
+            # Gemini 전환: spring-auth에 GEMINI_API_KEY를 먼저 넣은 뒤 AI_MODE를 gemini로 바꾸고 AI_MODEL 주석을 푼다.
             - name: AI_MODE
               value: mock
+            # - name: AI_MODEL
+            #   value: <사용할 Gemini 모델 이름>
+          # team4 공간의 spring-auth 시크릿: DB_USERNAME, DB_PASSWORD, JWT_SECRET, SHA_KEY, AES_KEY (값은 Git에 올리지 않는다)
           envFrom:
             - secretRef:
                 name: spring-auth
