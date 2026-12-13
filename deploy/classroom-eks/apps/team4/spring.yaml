@@ -48,9 +48,11 @@ spec:
                   key: MYSQL_PASSWORD
             - name: JAVA_TOOL_OPTIONS
               value: -XX:MaxRAMPercentage=70.0 -Dfile.encoding=UTF-8
-            # Gemini 전환: spring-auth에 GEMINI_API_KEY를 먼저 넣은 뒤 AI_MODE를 gemini로 바꾸고 AI_MODEL을 추가한다.
+            # GEMINI_API_KEY는 아래 spring-auth에서 읽는다. 키가 없으면 AI 요청이 503으로 실패한다.
             - name: AI_MODE
-              value: mock
+              value: gemini
+            - name: AI_MODEL
+              value: gemini-3.5-flash-lite
           envFrom:
             - secretRef:
                 name: spring-auth
