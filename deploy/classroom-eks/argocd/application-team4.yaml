@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: classroom-team4
+  namespace: argocd
+# No cascading deletion finalizer on the database teaching application.
+spec:
+  project: classroom-team4
+  source:
+    repoURL: https://github.com/kiryud/mix_idea.git
+    targetRevision: main
+    path: deploy/classroom-eks/apps/team4
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: team4
+  syncPolicy:
+    automated:
+      prune: false
+      selfHeal: true
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 1m
