@@ -7,6 +7,17 @@ spec:
   sourceRepos:
     - https://github.com/kiryud/mix_idea.git
   destinations:
-    - name: in-cluster
+    - namespace: team4
       server: https://kubernetes.default.svc
-      namespace: team4
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: ""
+      kind: PersistentVolumeClaim
+    - group: apps
+      kind: Deployment
+    - group: apps
+      kind: StatefulSet
+    - group: autoscaling
+      kind: HorizontalPodAutoscaler

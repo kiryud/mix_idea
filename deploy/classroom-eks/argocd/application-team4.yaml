@@ -3,6 +3,7 @@ kind: Application
 metadata:
   name: classroom-team4
   namespace: argocd
+# No cascading deletion finalizer on the database teaching application.
 spec:
   project: classroom-team4
   source:
@@ -14,5 +15,13 @@ spec:
     namespace: team4
   syncPolicy:
     automated:
-      prune: true
+      prune: false
       selfHeal: true
+    syncOptions:
+      - ApplyOutOfSyncOnly=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 1m
