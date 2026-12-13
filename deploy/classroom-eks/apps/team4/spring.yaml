@@ -3,7 +3,6 @@ kind: Deployment
 metadata:
   name: spring
 spec:
-  replicas: 1
   revisionHistoryLimit: 5
   progressDeadlineSeconds: 300
   minReadySeconds: 10
@@ -25,6 +24,10 @@ spec:
         - name: spring
           image: docker.minq.live/team4/idea-support-server:main
           imagePullPolicy: IfNotPresent
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           ports:
             - name: http
               containerPort: 8080
@@ -32,7 +35,7 @@ spec:
             - name: SPRING_PROFILES_ACTIVE
               value: prod
             - name: DB_HOST
-              value: jdbc:mysql://mysql.team.svc.cluster.local:3306/idea_team4_main?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+              value: jdbc:mysql://mysql.team4.svc.cluster.local:3306/idea_team4_main?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
             - name: DB_USERNAME
               valueFrom:
                 secretKeyRef:
@@ -45,6 +48,7 @@ spec:
                   key: MYSQL_PASSWORD
             - name: JAVA_TOOL_OPTIONS
               value: -XX:MaxRAMPercentage=70.0 -Dfile.encoding=UTF-8
+            # Gemini 전환: spring-auth에 GEMINI_API_KEY를 먼저 넣은 뒤 AI_MODE를 gemini로 바꾸고 AI_MODEL을 추가한다.
             - name: AI_MODE
               value: mock
           envFrom:
