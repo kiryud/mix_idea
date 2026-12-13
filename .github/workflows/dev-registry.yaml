@@ -45,6 +45,23 @@ jobs:
           distribution: temurin
       - run: chmod +x ./gradlew
       - run: ./gradlew ktlintCheck test --console=plain
+      - name: Upload test report
+        id: test-report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Show test report
+        if: always()
+        env:
+          REPORT_URL: ${{ steps.test-report.outputs.artifact-url }}
+        run: |
+          echo "HTML report: $REPORT_URL"
+          python3 scripts/ci-test-summary.py "$REPORT_URL"
 
   publish:
     name: Push dev image to Registry

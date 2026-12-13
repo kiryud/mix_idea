@@ -6,18 +6,20 @@ on:
       - main
     paths-ignore:
       - "deploy/classroom-eks/**"
+      - "apps/team4/**"
       - "docs/**"
   pull_request:
     branches:
       - main
     paths-ignore:
       - "deploy/classroom-eks/**"
+      - "apps/team4/**"
       - "docs/**"
 
 env:
-  AWS_REGION: ap-southeast-2
-  ECR_REGISTRY: 950177940921.dkr.ecr.ap-southeast-2.amazonaws.com
-  ECR_REPOSITORY: idea-support-server4
+  # 12월 3일 서버 이전: AWS ECR 대신 dev와 같은 이미지 창고(docker.minq.live)의 main 태그를 쓴다
+  IMAGE_NAME: docker.minq.live/team4/idea-support-server
+  KUSTOMIZATIONS: deploy/classroom-eks/apps/team4/kustomization.yaml apps/team4/kustomization.yaml
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -63,11 +65,31 @@ jobs:
       - name: Check code style and run tests
         run: ./gradlew ktlintCheck test
 
+      - name: Upload test report
+        id: test-report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: build/reports/tests/test/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Show test report
+        if: always()
+        env:
+          REPORT_URL: ${{ steps.test-report.outputs.artifact-url }}
+        run: |
+          echo "HTML report: $REPORT_URL"
+          python3 scripts/ci-test-summary.py "$REPORT_URL"
+
   build_and_push:
     name: Build and Push Docker Image
     needs: test
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Check out the code
@@ -82,17 +104,34 @@ jobs:
       - name: Grant execute permission for Gradlew
         run: chmod +x ./gradlew
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-
       - name: Build and Push Image with Jib
         env:
-          REGISTRY_USER: AWS
-          CONTAINER_IMAGE: ${{ env.ECR_REGISTRY }}/${{ env.ECR_REPOSITORY }}:latest
+          REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          CONTAINER_IMAGE: ${{ env.IMAGE_NAME }}:main-${{ github.sha }}
         run: |
-          export REGISTRY_PASSWORD=$(aws ecr get-login-password --region $AWS_REGION)
-          ./gradlew jib -PprojectDataImageTargetEnv=prod "-Djib.to.tags=$GITHUB_SHA" "-Djib.container.labels=org.opencontainers.image.revision=$GITHUB_SHA"
+          test -n "$REGISTRY_USER"
+          test -n "$REGISTRY_PASSWORD"
+          ./gradlew jib -PprojectDataImageTargetEnv=prod -Djib.to.tags=main "-Djib.container.labels=org.opencontainers.image.revision=$GITHUB_SHA" --console=plain
+
+      # 예전 Image Updater가 하던 일: 새 이미지 digest를 main의 kustomization.yaml에 커밋 -> Argo CD가 읽고 Pod 교체
+      - name: Record new image digest in Git
+        run: |
+          set -euo pipefail
+          DIGEST=$(cat build/jib-image.digest)
+          git fetch origin main
+          git checkout -B main origin/main
+          for f in $KUSTOMIZATIONS; do
+            if [ -f "$f" ]; then
+              DIGEST="$DIGEST" yq -i '(.images[] | select(.name == strenv(IMAGE_NAME))).digest = strenv(DIGEST)' "$f"
+            fi
+          done
+          printf '### main image\n\n`%s@%s`\n' "$IMAGE_NAME" "$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+          if git diff --quiet; then
+            echo "digest unchanged"
+            exit 0
+          fi
+          git config user.name classroom-image-updater
+          git config user.email classroom-image-updater@users.noreply.github.com
+          git commit -am "build: automatic update of classroom-team4"
+          git push origin main
