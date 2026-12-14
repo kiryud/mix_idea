@@ -348,11 +348,25 @@ class PostItem {
     required this.createdAt,
   });
 
+  /// 반응만 바뀐 같은 글
+  PostItem withReaction(String? mine, ReactionCounts counts) => PostItem(
+        id: id,
+        ideaId: ideaId,
+        title: title,
+        content: content,
+        words: words,
+        authorName: authorName,
+        isMine: isMine,
+        myReaction: mine,
+        reactions: counts,
+        createdAt: createdAt,
+      );
+
   factory PostItem.fromJson(Map<String, dynamic> json) {
     DateTime created;
     try {
       created = json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'] as String)
+          ? DateTime.parse(json['createdAt'] as String).toLocal() // 서버는 UTC로 준다
           : DateTime.now();
     } catch (_) {
       created = DateTime.now();

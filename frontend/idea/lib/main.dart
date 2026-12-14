@@ -168,6 +168,15 @@ class AppState extends ChangeNotifier {
 
 final AppState appState = AppState();
 
+/// 쌓인 화면을 모두 닫고 첫 화면으로 돌아갈 때 쓴다.
+final GlobalKey<NavigatorState> rootNavigator = GlobalKey<NavigatorState>();
+
+/// 로그인 화면으로 보낸다. 기록·피드처럼 위에 쌓인 화면이 있으면 먼저 닫는다.
+void showLoginScreen() {
+  rootNavigator.currentState?.popUntil((r) => r.isFirst);
+  appState.setGuestMode(false);
+}
+
 /* ───────────── 루트 앱 위젯 ───────────── */
 
 ThemeData _theme(Brightness b) {
@@ -206,8 +215,10 @@ class IdeaApp extends StatelessWidget {
       builder: (context, _) {
         final api = ApiService();
         final showLogin = !api.isLoggedIn && !appState.guestMode;
+        api.onSessionExpired = showLoginScreen;
 
         return MaterialApp(
+          navigatorKey: rootNavigator,
           title: '아이디어 뽑기',
           debugShowCheckedModeBanner: false,
           themeMode: appState.mode,
@@ -232,6 +243,15 @@ enum Dest { home, feed, log }
 class AppDrawer extends StatelessWidget {
   final Dest current;
   const AppDrawer(this.current, {super.key});
+
+  /// 피드나 기록으로 간다. 화면이 계속 쌓이지 않도록 홈 위에는 한 화면만 둔다.
+  void _open(BuildContext context, Dest dest, Widget page) {
+    final nav = Navigator.of(context);
+    nav.pop(); // 서랍 닫기
+    if (current == dest) return;
+    nav.popUntil((r) => r.isFirst);
+    nav.push(MaterialPageRoute(builder: (_) => page));
+  }
 
   void _showServerSettings(BuildContext context) {
     final api = ApiService();
@@ -316,9 +336,8 @@ class AppDrawer extends StatelessWidget {
             title: const Text('홈 (아이디어 뽑기)'),
             onTap: () {
               Navigator.pop(context);
-              if (current != Dest.home) {
-                Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const HomePage()));
-              }
+              // 홈은 항상 맨 아래에 있다. 새로 만들면 뽑아 둔 단어와 아이디어가 사라진다.
+              if (current != Dest.home) Navigator.of(context).popUntil((r) => r.isFirst);
             },
           ),
           ListTile(
@@ -329,10 +348,7 @@ class AppDrawer extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: const Text('피드 (공유된 아이디어)'),
             onTap: () {
-              Navigator.pop(context);
-              if (current != Dest.feed) {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedScreen()));
-              }
+              _open(context, Dest.feed, const FeedScreen());
             },
           ),
           ListTile(
@@ -352,10 +368,7 @@ class AppDrawer extends StatelessWidget {
               ),
             ),
             onTap: () {
-              Navigator.pop(context);
-              if (current != Dest.log) {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const LogPage()));
-              }
+              _open(context, Dest.log, const LogPage());
             },
           ),
 
@@ -378,13 +391,10 @@ class AppDrawer extends StatelessWidget {
             leading: Icon(api.isLoggedIn ? Icons.logout : Icons.login, color: p.muted),
             title: Text(api.isLoggedIn ? '로그아웃' : '로그인하러 가기', style: TextStyle(color: p.muted)),
             onTap: () async {
-              Navigator.pop(context);
-              if (api.isLoggedIn) {
-                await api.logout();
-                appState.setGuestMode(false);
-              } else {
-                appState.setGuestMode(false);
-              }
+              // 서랍과 그 아래 쌓인 화면을 모두 닫아야 로그인 화면이 보인다
+              Navigator.of(context).popUntil((r) => r.isFirst);
+              if (api.isLoggedIn) await api.logout();
+              appState.setGuestMode(false);
             },
           ),
         ]),
@@ -393,11 +403,15 @@ class AppDrawer extends StatelessWidget {
   }
 }
 
-AppBar buildBar(BuildContext context, String title, VoidCallback onBack) => AppBar(
+AppBar buildBar(BuildContext context, String title, VoidCallback onBack, {List<Widget> actions = const []}) => AppBar(
       automaticallyImplyLeading: false,
-      leading: IconButton(icon: const Icon(Icons.chevron_left, size: 30), tooltip: '뒤로가기', onPressed: onBack),
+      // 돌아갈 화면이 없는 첫 화면에서는 뒤로가기 버튼을 보이지 않는다
+      leading: Navigator.canPop(context)
+          ? IconButton(icon: const Icon(Icons.chevron_left, size: 30), tooltip: '뒤로가기', onPressed: onBack)
+          : null,
       title: Text(title),
       actions: [
+        ...actions,
         Builder(builder: (c) => IconButton(icon: const Icon(Icons.menu, size: 26), tooltip: '메뉴 열기', onPressed: () => Scaffold.of(c).openEndDrawer())),
       ],
     );
@@ -442,6 +456,9 @@ class IdeaCard extends StatelessWidget {
   final VoidCallback? onShare;
   final VoidCallback? onPost;
 
+  /// 공유 버튼 이름. 링크를 만들 수 없어 글만 복사할 때는 '글 복사'로 바꾼다.
+  final String shareLabel;
+
   const IdeaCard({
     super.key,
     required this.idea,
@@ -450,6 +467,7 @@ class IdeaCard extends StatelessWidget {
     this.onGuide,
     this.onShare,
     this.onPost,
+    this.shareLabel = '링크 복사',
   });
 
   @override
@@ -535,8 +553,8 @@ class IdeaCard extends StatelessWidget {
                 ),
               if (onShare != null)
                 OutlinedButton.icon(
-                  icon: const Icon(Icons.link, size: 16),
-                  label: const Text('링크 복사'),
+                  icon: Icon(shareLabel == '링크 복사' ? Icons.link : Icons.copy, size: 16),
+                  label: Text(shareLabel),
                   onPressed: onShare,
                   style: OutlinedButton.styleFrom(
                     visualDensity: VisualDensity.compact,
@@ -601,6 +619,8 @@ class _HomePageState extends State<HomePage> {
   String? _categoryError; // 서버에서 카테고리를 못 받은 이유
   bool loading = false, busy = false, saved = false;
   bool _saving = false;
+  bool _posting = false;
+  bool _guideLoading = false; // 실행 계획을 불러오는 중. 아이디어를 만드는 중(loading)과 구분한다.
   _Pending? pending;
   Timer? _rollTimer;
   final List<Timer> _timers = [];
@@ -625,10 +645,14 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  /// 로그인해서 서버가 만든 아이디어인지. 링크 공유·피드·실행 계획은 이런 아이디어만 서버에 요청한다.
+  bool _onServer(IdeaItem i) => _api.isLoggedIn && !i.id.startsWith('local_');
+
   /// 비로그인용 예시 카테고리인지. 아니면 항상 서버를 쓰고 실패를 그대로 알린다.
   bool _isExample(CategoryItem c) => c.id.startsWith('fallback_');
 
-  Future<void> _fetchCategories() async {
+  /// [keepChips]: 상단 칩을 다시 섞지 않는다. 사용자가 보고 있던 칩이 갑자기 바뀌지 않게 한다.
+  Future<void> _fetchCategories({bool keepChips = false}) async {
     setState(() {
       loadingCategories = true;
       _categoryError = null;
@@ -639,7 +663,7 @@ class _HomePageState extends State<HomePage> {
         if (!mounted) return;
         setState(() {
           serverCategories = list;
-          _chipCats = _pickChipCats(list);
+          if (!keepChips || _chipCats.isEmpty) _chipCats = _pickChipCats(list);
         });
       } catch (e) {
         _categoryError = '$e';
@@ -845,7 +869,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   // 3. 아이디어 생성 (스프링부트 POST /app/ideas 호출)
-  Future<void> _generate() async {
+  /// [avoid]: 다시 만들 때 직전 문장. 비로그인 예시 문장이 똑같이 나오지 않게 한다.
+  Future<void> _generate({String? avoid}) async {
     if (frozen || words.isEmpty || selectedCategory == null) return;
     final cat = selectedCategory!;
     final direction = _dirCtrl.text.trim();
@@ -877,7 +902,10 @@ class _HomePageState extends State<HomePage> {
     // 비로그인: 앱에 든 예시 문장으로 만든다
     await Future.delayed(const Duration(milliseconds: 800));
     if (!mounted) return;
-    final fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
+    var fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
+    for (var i = 0; i < 20 && fallbackIdea.content == avoid; i++) {
+      fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
+    }
     setState(() {
       loading = false;
       idea = fallbackIdea;
@@ -908,7 +936,7 @@ class _HomePageState extends State<HomePage> {
         return;
       }
     }
-    _generate();
+    _generate(avoid: idea!.content);
   }
 
   // 5. 후속 가이드 보기
@@ -919,23 +947,23 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
-    if (_api.isLoggedIn && !idea!.id.startsWith('local_')) {
-      setState(() => loading = true);
+    if (_onServer(idea!)) {
+      if (_guideLoading) return; // 연달아 눌러도 한 번만 요청한다
+      final target = idea!;
+      setState(() => _guideLoading = true);
+      GuideItem? g;
       try {
-        final g = await _api.getGuide(idea!.id);
-        if (mounted) {
-          setState(() {
-            guide = g;
-            loading = false;
-          });
-          GuideDialog.show(context, g);
-          return;
-        }
+        g = await _api.getGuide(target.id);
       } catch (e) {
-        _snack('가이드 생성 실패: $e');
-        setState(() => loading = false);
-        return;
+        _snack('${target.guideLabel}을 불러오지 못했어요: $e');
       }
+      if (!mounted) return;
+      setState(() => _guideLoading = false);
+      // 기다리는 사이 다른 아이디어로 바뀌었으면 앞 아이디어의 계획을 띄우지 않는다
+      if (g == null || !identical(idea, target)) return;
+      setState(() => guide = g);
+      GuideDialog.show(context, g);
+      return;
     }
 
     // Fallback 모의 가이드
@@ -965,14 +993,15 @@ class _HomePageState extends State<HomePage> {
   Future<void> _shareLink() async {
     if (idea == null) return;
     try {
-      if (_api.isLoggedIn && !idea!.id.startsWith('local_')) {
+      if (_onServer(idea!)) {
         final url = await _api.createShareLink(idea!.id);
+        if (url.isEmpty) throw ApiException(statusCode: 0, message: '서버가 링크를 보내지 않았어요.');
         await Clipboard.setData(ClipboardData(text: url));
         _snack('공유 링크가 클립보드에 복사되었어요: $url');
         return;
       }
     } catch (e) {
-      _snack('링크 생성 실패: $e');
+      _snack('링크를 만들지 못했어요: $e');
       return;
     }
     await copyIdea(idea!);
@@ -982,15 +1011,19 @@ class _HomePageState extends State<HomePage> {
   // 7. 피드에 올리기
   Future<void> _postToFeed() async {
     if (idea == null) return;
-    if (!_api.isLoggedIn || idea!.id.startsWith('local_')) {
-      _snack('피드 게시 기능은 스프링부트 로그인 후 사용 가능합니다.');
+    if (!_onServer(idea!)) {
+      _snack('피드에 올리기는 로그인해서 만든 아이디어만 할 수 있어요.');
       return;
     }
+    if (_posting) return; // 연달아 눌러도 한 번만 보낸다
+    _posting = true;
     try {
       await _api.createPost(idea!.id);
-      _snack('피드에 아이디어가 게시되었습니다! 피드 탭에서 확인하세요.');
+      _snack('피드에 올렸어요. 메뉴의 피드에서 볼 수 있어요.');
     } catch (e) {
-      _snack('피드 등록 실패: $e');
+      _snack('피드에 올리지 못했어요: $e');
+    } finally {
+      _posting = false;
     }
   }
 
@@ -1018,6 +1051,8 @@ class _HomePageState extends State<HomePage> {
 
   void _selectCat(CategoryItem c) {
     _stopRoll();
+    // 방향성은 카테고리마다 따로 적는다. 다른 카테고리로 바꾸면 지운다.
+    if (c.id != selectedCategory?.id) _dirCtrl.clear();
     setState(() {
       selectedCategory = c;
       idea = null;
@@ -1031,6 +1066,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _showAddCategoryDialog() {
+    if (!_api.isLoggedIn) {
+      _snack('카테고리 추가는 로그인하면 쓸 수 있어요.');
+      return;
+    }
     final nameCtrl = TextEditingController();
     String guideType = 'general';
 
@@ -1077,11 +1116,16 @@ class _HomePageState extends State<HomePage> {
                 if (name.isEmpty) return;
                 Navigator.pop(ctx);
                 _snack('‘$name’에 맞는 단어를 만드는 중이에요. 30초까지 걸릴 수 있어요.', duration: const Duration(seconds: 40));
+                final before = selectedCategory;
                 try {
                   final newCat = await _api.createCategory(name: name, guideType: guideType);
-                  await _fetchCategories();
-                  _selectCat(newCat);
-                  _snack('‘$name’ 카테고리가 추가되었습니다.');
+                  if (!mounted) return;
+                  await _fetchCategories(keepChips: true);
+                  if (!mounted) return;
+                  // 기다리는 동안 다른 카테고리에서 작업을 시작했으면 그대로 두고 알리기만 한다
+                  final untouched = identical(selectedCategory, before) && words.isEmpty && !frozen;
+                  if (untouched) _selectCat(newCat);
+                  _snack(untouched ? '‘$name’ 카테고리가 추가되었습니다.' : '‘$name’ 카테고리가 추가되었습니다. 카테고리 목록에서 고를 수 있어요.');
                 } catch (e) {
                   _snack('카테고리 추가 실패: $e');
                 }
@@ -1124,12 +1168,21 @@ class _HomePageState extends State<HomePage> {
               children: [
                 _catRow(p),
                 ..._suggestions(p),
+                if (loadingCategories)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Row(children: [
+                      const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                      const SizedBox(width: 10),
+                      Text('카테고리를 불러오는 중이에요…', style: TextStyle(color: p.muted, fontSize: 13)),
+                    ]),
+                  ),
                 if (_categoryError != null)
                   Row(children: [
                     Expanded(
                       child: Text('카테고리를 불러오지 못했어요.\n$_categoryError', style: TextStyle(color: p.danger, fontSize: 13)),
                     ),
-                    TextButton(onPressed: _fetchCategories, child: const Text('다시 시도')),
+                    TextButton(onPressed: () => _fetchCategories(), child: const Text('다시 시도')),
                   ]),
                 if (selectedCategory != null)
                   Align(
@@ -1356,6 +1409,12 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 8),
             const Divider(height: 1),
+            if (serverCategories.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('불러온 카테고리가 없어요', style: TextStyle(color: p.muted))),
+              )
+            else
             Expanded(
               child: ListView.separated(
                 itemCount: serverCategories.length,
@@ -1386,18 +1445,20 @@ class _HomePageState extends State<HomePage> {
       final s = _sug;
       return [
         const SizedBox(height: 6),
-        Container(
+        // 검색창의 일부로 취급해, 목록을 눌러도 검색창 포커스가 먼저 풀려 목록이 사라지지 않게 한다
+        TextFieldTapRegion(
+         child: Material(
+          color: p.card,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.line)),
+          child: ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 220),
+          child: Padding(
           padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: p.line),
-          ),
           child: s.isEmpty
               ? Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Text('일치하는 카테고리가 없어요', style: TextStyle(color: p.muted)),
+                  child: Text(loadingCategories ? '카테고리를 불러오는 중이에요…' : '일치하는 카테고리가 없어요', style: TextStyle(color: p.muted)),
                 )
               : Scrollbar(
                   controller: _catScroll,
@@ -1409,10 +1470,8 @@ class _HomePageState extends State<HomePage> {
                     itemBuilder: (ctx, i) {
                       final c = s[i];
                       final isSel = selectedCategory?.id == c.id;
-                      return Listener(
-                        // 마우스 누르는 즉시 포커스 해제 전에 선택 이벤트 실행
-                        onPointerDown: (_) => _selectCat(c),
-                        child: ListTile(
+                      // 누르는 순간이 아니라 탭이 끝났을 때 선택한다. 밀어서 넘길 때는 선택되지 않는다.
+                      return ListTile(
                           dense: true,
                           title: Text(
                             c.name,
@@ -1425,11 +1484,13 @@ class _HomePageState extends State<HomePage> {
                           trailing: isSel ? Text('선택됨', style: TextStyle(color: p.muted, fontSize: 12)) : null,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                           onTap: () => _selectCat(c),
-                        ),
                       );
                     },
                   ),
                 ),
+          ),
+          ),
+         ),
         ),
       ];
     }
@@ -1457,9 +1518,9 @@ class _HomePageState extends State<HomePage> {
           SizedBox(
             width: 200,
             child: GoldButton(
-              label: '단어 뽑기',
+              label: busy ? '뽑는 중…' : '단어 뽑기',
               icon: Icons.casino_outlined,
-              onPressed: _drawWords,
+              onPressed: busy ? null : _drawWords,
             ),
           ),
         ]),
@@ -1776,6 +1837,7 @@ class _HomePageState extends State<HomePage> {
         onGuide: _showGuide,
         onShare: _shareLink,
         onPost: _postToFeed,
+        shareLabel: _onServer(idea!) ? '링크 복사' : '글 복사',
       ),
       const SizedBox(height: 12),
       Row(children: [
@@ -1826,7 +1888,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ]),
-      if (loading)
+      if (loading || _guideLoading)
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: ClipRRect(
@@ -2060,6 +2122,7 @@ class _SavedIdeaSheetState extends State<SavedIdeaSheet> {
               tag: widget.tag,
               onGuide: hasGuide ? _showGuide : null,
               onShare: _copy,
+              shareLabel: '글 복사',
             ),
             if (_loading) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(minHeight: 3)),
             if (notice != null)

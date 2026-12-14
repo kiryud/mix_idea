@@ -167,7 +167,7 @@ void main() {
       // then: 아무것도 열리지 않고 보기 버튼 없이 삭제만 있다
       expect(sheet, findsNothing);
       expect(find.text('실행 계획 보기'), findsNothing);
-      expect(find.text('링크 복사'), findsNothing);
+      expect(find.text('글 복사'), findsNothing);
 
       // when: 삭제를 누른다
       await tap(tester, find.text('삭제'));

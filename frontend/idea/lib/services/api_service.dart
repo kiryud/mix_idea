@@ -39,6 +39,9 @@ class ApiService {
   bool _initialized = false;
   Completer<void>? _refreshCompleter;
 
+  /// 토큰을 갱신하지 못해 로그아웃됐을 때 화면에 알린다.
+  void Function()? onSessionExpired;
+
   UserSession? get session => _session;
   bool get isLoggedIn => _session != null && _session!.accessToken.isNotEmpty;
   String get baseUrl => _baseUrl;
@@ -165,6 +168,7 @@ class ApiService {
             auth: auth,
             retry: false);
       }
+      throw ApiException(statusCode: 401, message: '로그인이 만료되었어요. 다시 로그인해 주세요.');
     }
 
     dynamic responseData;
@@ -233,6 +237,7 @@ class ApiService {
     _refreshCompleter!.complete();
     _refreshCompleter = null;
     await logout();
+    onSessionExpired?.call();
     return false;
   }
 
@@ -408,6 +413,10 @@ class ApiService {
       auth: true,
       body: {'ideaId': ideaId},
     );
+    // 서버는 설정값(SERVER_PUBLIC_URL)으로 주소를 만드는데, 설정이 없으면 localhost가 된다.
+    // 앱이 지금 접속해 있는 서버 주소는 다른 기기에서도 열리므로 그 주소에 공유 코드를 붙인다.
+    final code = res['shareCode'] as String? ?? '';
+    if (code.isNotEmpty) return '$_baseUrl/s/$code';
     return res['shareUrl'] as String? ?? '';
   }
 
@@ -435,13 +444,16 @@ class ApiService {
   }
 
   // 12. 피드 반응 (like, meh, dislike, null)
-  Future<void> reactPost(String postId, String? kind) async {
-    await _request(
+  /// 바뀐 뒤의 반응 수를 돌려준다. 서버가 주지 않으면 null.
+  Future<ReactionCounts?> reactPost(String postId, String? kind) async {
+    final res = await _request(
       '/app/posts/$postId/reaction',
       method: 'PUT',
       auth: true,
       body: {'kind': kind},
     );
+    final counts = res is Map<String, dynamic> ? res['reactions'] : null;
+    return counts is Map<String, dynamic> ? ReactionCounts.fromJson(counts) : null;
   }
 
   // 13. 내 저장 기록 (서버 DB)
