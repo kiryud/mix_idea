@@ -244,6 +244,15 @@ class AppDrawer extends StatelessWidget {
   final Dest current;
   const AppDrawer(this.current, {super.key});
 
+  /// 피드나 기록으로 간다. 화면이 계속 쌓이지 않도록 홈 위에는 한 화면만 둔다.
+  void _open(BuildContext context, Dest dest, Widget page) {
+    final nav = Navigator.of(context);
+    nav.pop(); // 서랍 닫기
+    if (current == dest) return;
+    nav.popUntil((r) => r.isFirst);
+    nav.push(MaterialPageRoute(builder: (_) => page));
+  }
+
   void _showServerSettings(BuildContext context) {
     final api = ApiService();
     final ctrl = TextEditingController(text: api.baseUrl);
@@ -339,10 +348,7 @@ class AppDrawer extends StatelessWidget {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             title: const Text('피드 (공유된 아이디어)'),
             onTap: () {
-              Navigator.pop(context);
-              if (current != Dest.feed) {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const FeedScreen()));
-              }
+              _open(context, Dest.feed, const FeedScreen());
             },
           ),
           ListTile(
@@ -362,10 +368,7 @@ class AppDrawer extends StatelessWidget {
               ),
             ),
             onTap: () {
-              Navigator.pop(context);
-              if (current != Dest.log) {
-                Navigator.push(context, MaterialPageRoute(builder: (_) => const LogPage()));
-              }
+              _open(context, Dest.log, const LogPage());
             },
           ),
 
@@ -616,6 +619,7 @@ class _HomePageState extends State<HomePage> {
   String? _categoryError; // 서버에서 카테고리를 못 받은 이유
   bool loading = false, busy = false, saved = false;
   bool _saving = false;
+  bool _posting = false;
   bool _guideLoading = false; // 실행 계획을 불러오는 중. 아이디어를 만드는 중(loading)과 구분한다.
   _Pending? pending;
   Timer? _rollTimer;
@@ -865,7 +869,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   // 3. 아이디어 생성 (스프링부트 POST /app/ideas 호출)
-  Future<void> _generate() async {
+  /// [avoid]: 다시 만들 때 직전 문장. 비로그인 예시 문장이 똑같이 나오지 않게 한다.
+  Future<void> _generate({String? avoid}) async {
     if (frozen || words.isEmpty || selectedCategory == null) return;
     final cat = selectedCategory!;
     final direction = _dirCtrl.text.trim();
@@ -897,7 +902,10 @@ class _HomePageState extends State<HomePage> {
     // 비로그인: 앱에 든 예시 문장으로 만든다
     await Future.delayed(const Duration(milliseconds: 800));
     if (!mounted) return;
-    final fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
+    var fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
+    for (var i = 0; i < 20 && fallbackIdea.content == avoid; i++) {
+      fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
+    }
     setState(() {
       loading = false;
       idea = fallbackIdea;
@@ -928,7 +936,7 @@ class _HomePageState extends State<HomePage> {
         return;
       }
     }
-    _generate();
+    _generate(avoid: idea!.content);
   }
 
   // 5. 후속 가이드 보기
@@ -987,12 +995,13 @@ class _HomePageState extends State<HomePage> {
     try {
       if (_onServer(idea!)) {
         final url = await _api.createShareLink(idea!.id);
+        if (url.isEmpty) throw ApiException(statusCode: 0, message: '서버가 링크를 보내지 않았어요.');
         await Clipboard.setData(ClipboardData(text: url));
         _snack('공유 링크가 클립보드에 복사되었어요: $url');
         return;
       }
     } catch (e) {
-      _snack('링크 생성 실패: $e');
+      _snack('링크를 만들지 못했어요: $e');
       return;
     }
     await copyIdea(idea!);
@@ -1006,11 +1015,15 @@ class _HomePageState extends State<HomePage> {
       _snack('피드에 올리기는 로그인해서 만든 아이디어만 할 수 있어요.');
       return;
     }
+    if (_posting) return; // 연달아 눌러도 한 번만 보낸다
+    _posting = true;
     try {
       await _api.createPost(idea!.id);
-      _snack('피드에 아이디어가 게시되었습니다! 피드 탭에서 확인하세요.');
+      _snack('피드에 올렸어요. 메뉴의 피드에서 볼 수 있어요.');
     } catch (e) {
-      _snack('피드 등록 실패: $e');
+      _snack('피드에 올리지 못했어요: $e');
+    } finally {
+      _posting = false;
     }
   }
 
@@ -1396,6 +1409,12 @@ class _HomePageState extends State<HomePage> {
             ),
             const SizedBox(height: 8),
             const Divider(height: 1),
+            if (serverCategories.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: Text('불러온 카테고리가 없어요', style: TextStyle(color: p.muted))),
+              )
+            else
             Expanded(
               child: ListView.separated(
                 itemCount: serverCategories.length,

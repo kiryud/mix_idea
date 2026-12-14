@@ -16,6 +16,7 @@ class _FeedScreenState extends State<FeedScreen> {
   bool _loading = false;
   String? _error;
   String _sort = 'latest'; // 'latest' | 'popular'
+  final _reacting = <String>{};
 
   @override
   void initState() {
@@ -56,15 +57,24 @@ class _FeedScreenState extends State<FeedScreen> {
     }
 
     final newKind = post.myReaction == kind ? null : kind;
+    if (!_reacting.add(post.id)) return; // 응답을 기다리는 글은 다시 보내지 않는다
     try {
-      await _api.reactPost(post.id, newKind);
-      await _loadPosts();
+      final counts = await _api.reactPost(post.id, newKind);
+      if (!mounted) return;
+      if (counts == null) {
+        await _loadPosts();
+      } else {
+        // 목록 전체를 다시 불러오면 화면이 맨 위로 튀므로 이 글만 바꾼다
+        setState(() => _posts = [for (final p in _posts) p.id == post.id ? p.withReaction(newKind, counts) : p]);
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('반응 변경 실패: $e')),
+          SnackBar(content: Text('반응을 바꾸지 못했어요: $e')),
         );
       }
+    } finally {
+      _reacting.remove(post.id);
     }
   }
 

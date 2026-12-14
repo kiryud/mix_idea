@@ -440,13 +440,16 @@ class ApiService {
   }
 
   // 12. 피드 반응 (like, meh, dislike, null)
-  Future<void> reactPost(String postId, String? kind) async {
-    await _request(
+  /// 바뀐 뒤의 반응 수를 돌려준다. 서버가 주지 않으면 null.
+  Future<ReactionCounts?> reactPost(String postId, String? kind) async {
+    final res = await _request(
       '/app/posts/$postId/reaction',
       method: 'PUT',
       auth: true,
       body: {'kind': kind},
     );
+    final counts = res is Map<String, dynamic> ? res['reactions'] : null;
+    return counts is Map<String, dynamic> ? ReactionCounts.fromJson(counts) : null;
   }
 
   // 13. 내 저장 기록 (서버 DB)
