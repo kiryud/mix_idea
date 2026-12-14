@@ -720,7 +720,8 @@ class _HomePageState extends State<HomePage> {
 
   // 2. 다시 뽑기 (리롤 & 롤링 애니메이션)
   Future<void> _reroll() async {
-    if (selectedCategory == null || frozen) return;
+    // 이전/이후를 고르는 중(pending)에도 이후 쪽을 계속 다시 뽑을 수 있다
+    if (selectedCategory == null || busy || loading) return;
     final cat = selectedCategory!;
     final freeIdx = [for (var i = 0; i < words.length; i++) if (!words[i].locked) i];
     if (freeIdx.isEmpty) return;
@@ -778,12 +779,20 @@ class _HomePageState extends State<HomePage> {
       });
     }
 
-    // 애니메이션 멈추고 새 단어 적용
+    // 서버는 고정 단어를 맨 앞에 모아 보내므로 원래 자리에 다시 맞춘다.
+    // 고정 단어는 등급까지 그대로 두고, 나머지 자리에만 새 단어를 넣는다.
+    final fresh = newWords.where((w) => !lockedIds.contains(w.id)).iterator;
+    final next = [
+      for (final w in prevWords)
+        if (!w.locked && fresh.moveNext()) fresh.current else w.copy(),
+    ];
+
+    // 한 칸씩 멈추면서 그 자리에 바로 새 단어를 보여 준다
     final step = min(450, 1350 ~/ max(1, freeIdx.length - 1));
     for (var k = 0; k < freeIdx.length; k++) {
       final i = freeIdx[k];
       _timers.add(Timer(Duration(milliseconds: 700 + k * step), () {
-        if (mounted) setState(() => words[i].rolling = false);
+        if (mounted) setState(() => words[i] = next[i]);
       }));
     }
     _timers.add(Timer(Duration(milliseconds: 700 + (freeIdx.length - 1) * step + 500), () {
@@ -791,7 +800,7 @@ class _HomePageState extends State<HomePage> {
       _stopRoll();
       setState(() {
         busy = false;
-        words = newWords!;
+        words = next;
       });
     }));
   }
