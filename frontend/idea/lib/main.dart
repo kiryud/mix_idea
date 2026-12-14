@@ -596,6 +596,7 @@ class _HomePageState extends State<HomePage> {
   GuideItem? guide;
 
   bool loadingCategories = false;
+  String? _categoryError; // 서버에서 카테고리를 못 받은 이유
   bool loading = false, busy = false, saved = false;
   bool _saving = false;
   _Pending? pending;
@@ -622,23 +623,30 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  Future<void> _fetchCategories() async {
-    setState(() => loadingCategories = true);
-    try {
-      if (_api.isLoggedIn) {
-        final list = await _api.getCategories();
-        if (mounted) {
-          setState(() {
-            serverCategories = list;
-            _chipCats = _pickChipCats(list);
-            loadingCategories = false;
-          });
-          return;
-        }
-      }
-    } catch (_) {}
+  /// 비로그인용 예시 카테고리인지. 아니면 항상 서버를 쓰고 실패를 그대로 알린다.
+  bool _isExample(CategoryItem c) => c.id.startsWith('fallback_');
 
-    // Fallback: 오프라인 기본 카테고리
+  Future<void> _fetchCategories() async {
+    setState(() {
+      loadingCategories = true;
+      _categoryError = null;
+    });
+    if (_api.isLoggedIn) {
+      try {
+        final list = await _api.getCategories();
+        if (!mounted) return;
+        setState(() {
+          serverCategories = list;
+          _chipCats = _pickChipCats(list);
+        });
+      } catch (e) {
+        _categoryError = '$e';
+      }
+      if (mounted) setState(() => loadingCategories = false);
+      return;
+    }
+
+    // 비로그인: 앱에 든 예시 카테고리
     if (mounted) {
       setState(() {
         serverCategories = kFallbackCats
@@ -690,25 +698,21 @@ class _HomePageState extends State<HomePage> {
       saved = false;
     });
 
-    try {
-      if (_api.isLoggedIn && !cat.id.startsWith('fallback_')) {
+    if (!_isExample(cat)) {
+      try {
         final result = await _api.drawWords(
           categoryId: cat.id,
           direction: direction,
         );
-        if (mounted) {
-          setState(() {
-            words = result;
-            busy = false;
-          });
-          return;
-        }
+        if (mounted) setState(() => words = result);
+      } catch (e) {
+        _snack('단어를 뽑지 못했어요: $e');
       }
-    } catch (e) {
-      _snack('서버 단어 뽑기 실패, 오프라인으로 대체합니다: $e');
+      if (mounted) setState(() => busy = false);
+      return;
     }
 
-    // Fallback 로컬 뽑기
+    // 비로그인: 앱에 든 예시 단어
     final pool = kFallbackData[cat.name] ?? ['단어1', '단어2', '단어3', '단어4', '단어5'];
     final picked = <String>[];
     while (picked.length < count && picked.length < pool.length) {
@@ -734,6 +738,8 @@ class _HomePageState extends State<HomePage> {
     final previousIds = words.map((w) => w.id).where((id) => id.isNotEmpty).toList();
     final direction = _dirCtrl.text.trim();
 
+    final (prevIdea, prevGuide, prevSaved, prevPending) = (idea, guide, saved, pending);
+
     // 롤링 애니메이션 시작
     _stopRoll();
     setState(() {
@@ -758,20 +764,32 @@ class _HomePageState extends State<HomePage> {
       });
     });
 
-    List<WordItem>? newWords;
-    try {
-      if (_api.isLoggedIn && !cat.id.startsWith('fallback_')) {
+    List<WordItem> newWords;
+    if (!_isExample(cat)) {
+      try {
         newWords = await _api.drawWords(
           categoryId: cat.id,
           lockedWordIds: lockedIds,
           previousWordIds: previousIds,
           direction: direction,
         );
+      } catch (e) {
+        if (!mounted) return;
+        // 다시 뽑기 전 상태로 되돌린다
+        _stopRoll();
+        setState(() {
+          busy = false;
+          words = prevWords;
+          idea = prevIdea;
+          guide = prevGuide;
+          saved = prevSaved;
+          pending = prevPending;
+        });
+        _snack('다시 뽑지 못했어요: $e');
+        return;
       }
-    } catch (_) {}
-
-    // Fallback if not server
-    if (newWords == null || newWords.isEmpty) {
+    } else {
+      // 비로그인: 앱에 든 예시 단어
       final used = <String>{for (final w in words) if (w.locked) w.text};
       newWords = List.generate(words.length, (i) {
         if (words[i].locked) return words[i].copy();
@@ -832,33 +850,29 @@ class _HomePageState extends State<HomePage> {
 
     setState(() => loading = true);
 
-    try {
-      if (_api.isLoggedIn && !cat.id.startsWith('fallback_')) {
-        // 단어 ID 3개
-        final wordIds = words.map((w) => w.id).where((id) => id.isNotEmpty).toList();
-        if (wordIds.length >= 3) {
-          final resIdea = await _api.createIdea(
-            categoryId: cat.id,
-            categoryName: cat.name,
-            wordIds: wordIds.take(3).toList(),
-            direction: direction,
-          );
-          if (mounted) {
-            setState(() {
-              loading = false;
-              idea = resIdea;
-              guide = null;
-              saved = _storage.isSaved(resIdea.id);
-            });
-            return;
-          }
+    if (!_isExample(cat)) {
+      try {
+        final resIdea = await _api.createIdea(
+          categoryId: cat.id,
+          categoryName: cat.name,
+          wordIds: words.map((w) => w.id).toList(),
+          direction: direction,
+        );
+        if (mounted) {
+          setState(() {
+            idea = resIdea;
+            guide = null;
+            saved = _storage.isSaved(resIdea.id);
+          });
         }
+      } catch (e) {
+        _snack('아이디어를 만들지 못했어요: $e');
       }
-    } catch (e) {
-      _snack('서버 생성 오류: $e (로컬 생성으로 대체합니다)');
+      if (mounted) setState(() => loading = false);
+      return;
     }
 
-    // Fallback 로컬 생성
+    // 비로그인: 앱에 든 예시 문장으로 만든다
     await Future.delayed(const Duration(milliseconds: 800));
     if (!mounted) return;
     final fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
@@ -1111,6 +1125,13 @@ class _HomePageState extends State<HomePage> {
               children: [
                 _catRow(p),
                 ..._suggestions(p),
+                if (_categoryError != null)
+                  Row(children: [
+                    Expanded(
+                      child: Text('카테고리를 불러오지 못했어요.\n$_categoryError', style: TextStyle(color: p.danger, fontSize: 13)),
+                    ),
+                    TextButton(onPressed: _fetchCategories, child: const Text('다시 시도')),
+                  ]),
                 if (selectedCategory != null)
                   Align(
                     alignment: Alignment.centerRight,
