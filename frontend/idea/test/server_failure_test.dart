@@ -125,5 +125,59 @@ void main() {
     });
   });
 
+  testWidgets('다시 뽑기가 실패하면 오류를 알리고 원래 단어와 아이디어가 그대로 남는다', (tester) async {
+    await home(tester, () async {
+      // given: 단어를 뽑아 아이디어까지 만들었고 뽑기 서버가 실패한다
+      await selectCategory(tester);
+      await tap(tester, '단어 뽑기');
+      await tap(tester, '아이디어 만들기');
+      server.fails.add('/app/words/draw');
+
+      // when: 다시 뽑는다
+      await tapAndFail(tester, '전체 다시 뽑기');
+
+      // then: 오류를 알리고, 고를 새 단어 없이 원래 단어와 아이디어가 남는다
+      expect(find.textContaining('다시 뽑지 못했어요: 서버 고장'), findsOneWidget);
+      expect(find.text('선택'), findsNothing);
+      expectWords(['1회1', '1회2', '1회3']);
+      expect(find.textContaining('제미나이 1회1,1회2,1회3'), findsOneWidget);
+
+      // when: 서버가 돌아온 뒤 다시 누른다
+      server.fails.clear();
+      await tester.tap(find.text('전체 다시 뽑기'));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      // then: 왼쪽은 원래 단어, 오른쪽은 새 단어다
+      expectWords(['1회1', '1회2', '1회3', '2회1', '2회2', '2회3']);
+    });
+  });
+
+  testWidgets('이전과 이후를 고르는 중에 다시 뽑기가 실패하면 좌우 단어가 그대로 남는다', (tester) async {
+    await home(tester, () async {
+      // given: 한 번 다시 뽑아 이전과 이후가 나란히 있고 뽑기 서버가 실패한다
+      await selectCategory(tester);
+      await tap(tester, '단어 뽑기');
+      await tester.tap(find.text('전체 다시 뽑기'));
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      server.fails.add('/app/words/draw');
+
+      // when: 한 번 더 뽑는다
+      await tapAndFail(tester, '다시 뽑기');
+
+      // then: 오류를 알리고 좌우 단어가 그대로 남는다
+      expect(find.textContaining('다시 뽑지 못했어요: 서버 고장'), findsOneWidget);
+      expectWords(['1회1', '1회2', '1회3', '2회1', '2회2', '2회3']);
+
+      // when: 이후를 고른다
+      await tap(tester, '선택');
+
+      // then: 마지막으로 성공한 단어가 남는다
+      expectWords(['2회1', '2회2', '2회3']);
+      expect(find.text('1회1'), findsNothing);
+    });
+  });
+
 //INSERT
 }
