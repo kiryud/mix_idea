@@ -22,7 +22,10 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
   List<CategoryWord> _categoryWords = const [];
   String? _loadError;
   String? _error;
-  bool _busy = false;
+
+  /// 응답을 기다리는 단어의 id. 추가는 [_adding]으로 표시한다. 다른 버튼은 그대로 쓸 수 있다.
+  final _pending = <String>{};
+  static const _adding = 'adding';
 
   bool get _fromServer => !widget.category.id.startsWith('fallback_');
 
@@ -50,36 +53,34 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
     }
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+  Future<void> _run(String key, Future<void> Function() action) async {
+    if (!_pending.add(key)) return;
+    setState(() => _error = null);
     try {
       await action();
     } catch (e) {
       _error = '$e';
     }
-    if (mounted) setState(() => _busy = false);
+    _pending.remove(key);
+    if (mounted) setState(() {});
   }
 
   Future<void> _add() async {
     final text = _ctrl.text.trim();
     if (text.isEmpty) return;
-    await _run(() async {
+    await _run(_adding, () async {
       final word = await _api.addMyWord(widget.category.id, text);
       if (mounted) _ctrl.clear();
       _words == null ? await _load() : _words = [..._words!, word];
     });
   }
 
-  Future<void> _delete(WordItem word) => _run(() async {
+  Future<void> _delete(WordItem word) => _run(word.id, () async {
         await _api.deleteMyWord(word.id);
         _words = _words!.where((w) => w.id != word.id).toList();
       });
 
-  Future<void> _toggle(CategoryWord word) => _run(() async {
+  Future<void> _toggle(CategoryWord word) => _run(word.id, () async {
         await _api.setWordExcluded(widget.category.id, word.id, !word.excluded);
         _categoryWords = [
           for (final w in _categoryWords) w.id == word.id ? (id: w.id, text: w.text, excluded: !w.excluded) : w,
@@ -92,8 +93,8 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
       );
 
   List<Widget> _content() {
-    if (!_api.isLoggedIn) return [_message('로그인하면 나만 쓰는 단어를 추가할 수 있어요')];
-    if (!_fromServer) return [_message('서버에서 카테고리를 불러오지 못해 지금은 추가할 수 없어요')];
+    if (!_api.isLoggedIn) return [_message('로그인하면 단어를 추가하거나 뺄 수 있어요')];
+    if (!_fromServer) return [_message('서버에서 카테고리를 불러오지 못해 지금은 관리할 수 없어요')];
     final words = _words ?? const <WordItem>[];
     final excludedCount = _categoryWords.where((w) => w.excluded).length;
     return [
@@ -115,7 +116,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
           const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: FilledButton(onPressed: _busy ? null : _add, child: const Text('추가')),
+            child: FilledButton(onPressed: _add, child: const Text('추가')),
           ),
         ],
       ),
@@ -140,7 +141,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline),
                   tooltip: '${w.text} 삭제',
-                  onPressed: _busy || widget.inUse.contains(w.id) ? null : () => _delete(w),
+                  onPressed: _pending.contains(w.id) || widget.inUse.contains(w.id) ? null : () => _delete(w),
                 ),
               ),
             if (_categoryWords.isNotEmpty)
@@ -162,7 +163,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
                 trailing: Tooltip(
                   message: w.excluded ? '${w.text} 되살리기' : '${w.text} 내 뽑기에서 빼기',
                   child: TextButton(
-                    onPressed: _busy ? null : () => _toggle(w),
+                    onPressed: _pending.contains(w.id) ? null : () => _toggle(w),
                     child: Text(w.excluded ? '되살리기' : '빼기'),
                   ),
                 ),
@@ -182,7 +183,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('‘${widget.category.name}’ 내 단어', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text('‘${widget.category.name}’ 카테고리 관리', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
               const Text('추가하거나 뺀 단어는 내 뽑기에만 적용돼요', style: TextStyle(fontSize: 13)),
               const SizedBox(height: 16),
