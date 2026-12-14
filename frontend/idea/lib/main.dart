@@ -596,6 +596,7 @@ class _HomePageState extends State<HomePage> {
 
   bool loadingCategories = false;
   bool loading = false, busy = false, saved = false;
+  bool _saving = false;
   _Pending? pending;
   Timer? _rollTimer;
   final List<Timer> _timers = [];
@@ -607,6 +608,7 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _focus.addListener(() => setState(() {}));
     _fetchCategories();
+    _storage.refresh().ignore(); // 실패는 기록 화면에서 보여 준다.
   }
 
   @override
@@ -976,12 +978,26 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  // 8. 아이디어 저장 (로컬 보관)
+  // 8. 아이디어 저장 (로그인하면 서버, 아니면 이 기기)
   Future<void> _save() async {
-    if (idea == null || saved) return;
-    await _storage.save(idea!, guide: guide);
-    setState(() => saved = true);
-    _snack('저장했어요. 아이디어 기록에서 볼 수 있어요.');
+    if (idea == null || saved || _saving) return;
+    final target = idea!;
+    _saving = true;
+    try {
+      final savedTo = await _storage.save(target, guide: guide);
+      if (!mounted) return;
+      if (identical(idea, target)) setState(() => saved = true);
+      _snack(switch (savedTo) {
+        SavedTo.server => '내 계정에 저장했어요. 아이디어 기록에서 볼 수 있어요.',
+        SavedTo.device => '이 기기에 저장했어요. 아이디어 기록에서 볼 수 있어요.',
+        SavedTo.deviceNoServerApi => '이 서버에는 아직 저장 기능이 없어서 이 기기에 저장했어요.',
+        SavedTo.deviceLocalIdea => '서버에서 만든 아이디어가 아니라서 이 기기에 저장했어요.',
+      });
+    } catch (e) {
+      if (mounted) _snack('저장하지 못했어요: $e');
+    } finally {
+      _saving = false;
+    }
   }
 
   void _selectCat(CategoryItem c) {
@@ -1792,6 +1808,63 @@ class LogPage extends StatefulWidget {
 class _LogPageState extends State<LogPage> {
   final StorageService _storage = StorageService();
   bool edit = false;
+  bool loading = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!ApiService().isLoggedIn) return;
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    String? failed;
+    try {
+      await _storage.refresh();
+    } catch (e) {
+      failed = '$e';
+    }
+    if (mounted) {
+      setState(() {
+        loading = false;
+        error = failed;
+      });
+    }
+  }
+
+  Future<void> _remove(String id) async {
+    try {
+      await _storage.remove(id);
+      if (mounted && _storage.records.isEmpty) setState(() => edit = false);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('삭제하지 못했어요: $e')));
+      }
+    }
+  }
+
+  /// 서버 기록을 읽는 중이거나 못 읽었을 때의 안내. 비로그인이면 아무것도 없다.
+  List<Widget> _status(Pal p) => [
+        if (loading) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator(minHeight: 3)),
+        if (error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Row(children: [
+              Expanded(child: Text('서버 기록을 불러오지 못했어요.\n$error', style: TextStyle(color: p.danger, fontSize: 13))),
+              TextButton(onPressed: _load, child: const Text('다시 시도')),
+            ]),
+          ),
+        if (ApiService().isLoggedIn && !_storage.usesServer)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text('이 서버에는 아직 저장 기능이 없어서 이 기기에 저장한 기록만 보여요.', style: TextStyle(color: p.muted, fontSize: 13)),
+          ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -1817,13 +1890,14 @@ class _LogPageState extends State<LogPage> {
     final items = _storage.records;
     if (items.isEmpty) {
       return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
-        Container(
+        ..._status(p),
+        if (!loading && error == null) Container(
           padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: p.line, width: 1.5)),
           child: Column(children: [
             Text('아이디어를 생성해보세요', style: TextStyle(color: p.ink, fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
-            Text('홈에서 단어를 뽑고 저장하면 여기에 영구 보관돼요.', style: TextStyle(color: p.muted)),
+            Text('홈에서 단어를 뽑고 저장하면 ${_storage.usesServer ? '내 계정' : '이 기기'}에 보관돼요.', style: TextStyle(color: p.muted)),
             const SizedBox(height: 14),
             SizedBox(
               width: 220,
@@ -1845,6 +1919,7 @@ class _LogPageState extends State<LogPage> {
           child: Text(edit ? '완료' : '편집', style: TextStyle(color: p.accent, fontWeight: FontWeight.w600)),
         ),
       ]),
+      ..._status(p),
       for (final s in items)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -1861,14 +1936,16 @@ class _LogPageState extends State<LogPage> {
                 }
               },
             ),
+            if (_storage.usesServer && !_storage.isOnServer(s.id))
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4),
+                child: Text('이 기기에만 있음', style: TextStyle(color: p.muted, fontSize: 12)),
+              ),
             if (edit)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: OutlinedButton(
-                  onPressed: () {
-                    _storage.remove(s.id);
-                    if (_storage.records.isEmpty) setState(() => edit = false);
-                  },
+                  onPressed: () => _remove(s.id),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: p.danger,
                     side: BorderSide(color: p.danger),

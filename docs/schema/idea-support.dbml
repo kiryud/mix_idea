@@ -160,6 +160,18 @@ Table reactions {
   Note: '회원당 게시글 반응 한 개. 반응 변경은 갱신하고 취소는 삭제한다.'
 }
 
+Table saved_ideas {
+  id varchar(36) [pk, not null]
+  user_idx bigint [not null]
+  idea_id varchar(36) [not null]
+  tiers varchar(64) [not null, default: '', note: '앱이 정한 단어 등급. 단어 순서대로 쉼표로 잇는다.']
+  created_at timestamp(6) [not null]
+  indexes {
+    (user_idx, idea_id) [unique, name: 'uq_saved_idea_owner']
+  }
+  Note: '회원이 저장한 아이디어 기록. 삭제해도 아이디어는 남는다.'
+}
+
 Table match_cache {
   cache_key varchar(64) [pk, not null]
   input_text varchar(200) [not null]
@@ -190,4 +202,6 @@ Ref fk_post_idea: posts.idea_id > ideas.id
 Ref fk_post_user: posts.user_idx > users.idx
 Ref fk_reaction_post: reactions.post_id > posts.id
 Ref fk_reaction_user: reactions.user_idx > users.idx
+Ref fk_saved_idea_user: saved_ideas.user_idx > users.idx
+Ref fk_saved_idea_idea: saved_ideas.idea_id > ideas.id
 Ref fk_recipe_idea: ideas.id - recipes.idea_id

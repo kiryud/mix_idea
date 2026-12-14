@@ -375,6 +375,28 @@ kind는 `like | meh | dislike | null`. null이면 취소한다. 자기 글은 40
 방문 자체로 만드는 법 AI를 새로 호출하지 않는다. 없는 코드·숨김 글·숨김 아이디어는 404다.
 서버에서 모든 텍스트를 HTML 이스케이프한다.
 
+### 저장 기록 — /app/saved-ideas
+
+로그인한 회원의 아이디어 기록이다. 세 API 모두 토큰이 필요하고 토큰의 회원 기록만 다룬다. 비로그인 사용자는 앱이 기기에 저장한다.
+
+- `POST /app/saved-ideas`: 저장한다. 최초 201, 이미 저장했으면 200과 기존 기록(created:false)을 반환한다. 없거나 숨긴 아이디어는 404다.
+
+```json
+{"ideaId":"55555555-5555-4555-8555-555555555555","tiers":["rare","epic","legend"]}
+```
+
+tiers는 앱이 정한 단어 등급이다. 생략하거나 단어 순서대로 3개를 보내며 값은 `rare | epic | unique | legend | mystic`이다.
+
+- `GET /app/saved-ideas`: 최근 저장 순으로 전부 반환한다. 숨긴 아이디어는 뺀다.
+
+```json
+{"items":[{"idea":{"id":"55555555-5555-4555-8555-555555555555"},"categoryName":"음식 개발","tiers":["rare","epic","legend"],"guide":null,"savedAt":"2026-12-14T00:00:00Z"}]}
+```
+
+idea는 5장의 아이디어 응답과 같고 여기서는 줄여 적었다. guide는 이미 만든 가이드가 있을 때만 들어 있다.
+
+- `DELETE /app/saved-ideas/{ideaId}`: 내 기록에서만 지운다. 아이디어는 남고, 없는 기록을 지워도 204다.
+
 ## 8. 상태 확인
 
 GET /common/health는 아래 JSON을 반환한다. DB와 기본 카테고리별 단어 100개 이상 준비 여부를 확인한다.

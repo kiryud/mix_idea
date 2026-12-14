@@ -38,6 +38,8 @@ object ApiPaths {
 	const val RECOMBINE_IDEA = "$IDEA/recombine"
 	const val IDEA_RECIPE = "$IDEA/recipe"
 	const val IDEA_GUIDE = "$IDEA/guide"
+	const val SAVED_IDEAS = "$APP/saved-ideas"
+	const val SAVED_IDEA = "$SAVED_IDEAS/{ideaId}"
 	const val SHARES = "$APP/shares"
 	const val POSTS = "$APP/posts"
 	const val POST_REACTION = "$POSTS/{id}/reaction"
