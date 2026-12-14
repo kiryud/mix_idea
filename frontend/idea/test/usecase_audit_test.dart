@@ -21,6 +21,10 @@ class _Server {
   Completer<http.Response>? categoryReply;
   Completer<http.Response>? categoriesReply;
   Completer<http.Response>? drawReply;
+  Completer<http.Response>? reactionReply;
+  Completer<http.Response>? postReply;
+  int feedLoads = 0, reactionCalls = 0, postCalls = 0;
+  bool categoriesFail = false;
   final categories = <Map<String, Object>>[
     {'id': 'c1', 'name': '서버분야', 'wordCount': 100},
   ];
@@ -33,6 +37,7 @@ class _Server {
     if (tokenExpired) return jsonReply(401, {'message': '유효하지 않은 토큰'});
     switch ((req.method, path)) {
       case ('GET', '/app/categories'):
+        if (categoriesFail) return jsonReply(500, {'message': '서버 고장'});
         if (categoriesReply != null) return categoriesReply!.future;
         return jsonReply(200, {'items': categories});
       case ('POST', '/app/categories'):
@@ -49,7 +54,18 @@ class _Server {
         return _guide();
       case ('GET', '/app/saved-ideas'):
         return jsonReply(200, {'items': []});
+      case ('PUT', '/app/posts/p1/reaction'):
+        reactionCalls++;
+        if (reactionReply != null) return reactionReply!.future;
+        return reaction();
+      case ('POST', '/app/posts'):
+        postCalls++;
+        if (postReply != null) return postReply!.future;
+        return jsonReply(201, {'postId': 'p9'});
+      case ('POST', '/app/shares'):
+        return jsonReply(201, {'postId': 'p8'}); // 링크가 빠진 응답
       case ('GET', '/app/posts'):
+        feedLoads++;
         return jsonReply(200, {
           'items': [
             // 한국 시간으로는 12월 15일 0시 30분에 올린 글
@@ -65,6 +81,11 @@ class _Server {
         'guide': {'ideaId': 'i1', 'kind': 'general', 'label': '실행 계획', 'summary': '계획 요약', 'source': 'gemini'},
       });
   static http.Response guide() => _guide();
+  static http.Response reaction() => jsonReply(200, {
+        'postId': 'p1',
+        'myReaction': 'like',
+        'reactions': {'like': 1, 'meh': 0, 'dislike': 0},
+      });
 }
 
 void main() {
@@ -369,6 +390,118 @@ void main() {
         server.drawReply!.complete(jsonReply(200, {'words': [for (var i = 1; i <= 3; i++) {'id': 'w$i', 'text': '단어$i', 'locked': false}]}));
         await tester.pumpAndSettle();
         expect(find.text('단어1'), findsOneWidget);
+      });
+    });
+  });
+
+  group('2차 점검', () {
+    testWidgets('메뉴로 기록과 피드를 오가도 화면이 쌓이지 않아 뒤로가기 한 번이면 홈이다', (tester) async {
+      await run(tester, const IdeaApp(), () async {
+        // given: 기록 → 피드 → 기록 순서로 메뉴를 눌렀다
+        await openMenu(tester, '아이디어 기록');
+        await openMenu(tester, '피드 (공유된 아이디어)');
+        await openMenu(tester, '아이디어 기록');
+
+        // when: 뒤로가기를 한 번 누른다
+        await tap(tester, find.byTooltip('뒤로가기'));
+
+        // then: 홈이다
+        expect(find.widgetWithText(AppBar, '아이디어 뽑기'), findsOneWidget);
+      });
+    });
+
+    testWidgets('피드에서 반응을 누르면 목록을 다시 불러오지 않고 그 글의 숫자만 바뀐다', (tester) async {
+      await run(tester, const MaterialApp(home: FeedScreen()), () async {
+        await tester.pumpAndSettle();
+
+        // when
+        await tap(tester, find.byIcon(Icons.thumb_up_alt_outlined));
+
+        // then
+        expect(server.feedLoads, 1);
+        expect(find.byIcon(Icons.thumb_up), findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
+      });
+    });
+
+    testWidgets('피드에서 반응을 연달아 눌러도 서버에는 한 번만 보낸다', (tester) async {
+      await run(tester, const MaterialApp(home: FeedScreen()), () async {
+        await tester.pumpAndSettle();
+        server.reactionReply = Completer();
+
+        // when: 응답 전에 두 번 누른다
+        await tester.tap(find.byIcon(Icons.thumb_up_alt_outlined));
+        await tester.pump();
+        await tester.tap(find.byIcon(Icons.thumb_up_alt_outlined));
+        await tester.pump();
+        server.reactionReply!.complete(_Server.reaction());
+        await tester.pumpAndSettle();
+
+        // then
+        expect(server.reactionCalls, 1);
+      });
+    });
+
+    testWidgets('피드에 올리기를 연달아 눌러도 서버에는 한 번만 보낸다', (tester) async {
+      await run(tester, const MaterialApp(home: HomePage()), () async {
+        await drawAndCreate(tester);
+        server.postReply = Completer();
+
+        // when
+        await tester.tap(find.text('피드에 올리기'));
+        await tester.pump();
+        await tester.tap(find.text('피드에 올리기'));
+        await tester.pump();
+        server.postReply!.complete(jsonReply(201, {'postId': 'p9'}));
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // then
+        expect(server.postCalls, 1);
+      });
+    });
+
+    testWidgets('서버가 공유 링크를 주지 않으면 복사했다고 하지 않고 실패를 알린다', (tester) async {
+      await run(tester, const MaterialApp(home: HomePage()), () async {
+        await drawAndCreate(tester);
+
+        // when
+        await tester.tap(find.text('링크 복사'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // then
+        expect(find.textContaining('복사되었어요'), findsNothing);
+        expect(find.textContaining('링크를 만들지 못했어요'), findsOneWidget);
+      });
+    });
+
+    testWidgets('비로그인으로 다시 만들기를 누르면 매번 앞과 다른 문장이 나온다', (tester) async {
+      await run(tester, const MaterialApp(home: HomePage()), login: false, () async {
+        // given
+        await tap(tester, find.byType(ChoiceChip).first);
+        await tap(tester, find.text('단어 뽑기'));
+        await tap(tester, find.text('아이디어 만들기'));
+        String content() => tester.widget<IdeaCard>(find.byType(IdeaCard)).idea.content;
+
+        // when, then: 여러 번 눌러도 직전과 같은 문장이 나오지 않는다
+        for (var i = 0; i < 20; i++) {
+          final before = content();
+          await tap(tester, find.text('다시 만들기'));
+          expect(content(), isNot(before));
+        }
+      });
+    });
+
+    testWidgets('카테고리를 불러오지 못했을 때 전체 목록을 열면 빈 화면 대신 이유를 알린다', (tester) async {
+      server.categoriesFail = true;
+      await run(tester, const MaterialApp(home: HomePage()), () async {
+        await tester.pumpAndSettle();
+
+        // when
+        await tap(tester, find.byTooltip('전체 카테고리 보기'));
+
+        // then
+        expect(find.text('불러온 카테고리가 없어요'), findsOneWidget);
       });
     });
   });
