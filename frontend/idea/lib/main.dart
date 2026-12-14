@@ -735,6 +735,8 @@ class _HomePageState extends State<HomePage> {
     final previousIds = words.map((w) => w.id).where((id) => id.isNotEmpty).toList();
     final direction = _dirCtrl.text.trim();
 
+    final (prevIdea, prevGuide, prevSaved, prevPending) = (idea, guide, saved, pending);
+
     // 롤링 애니메이션 시작
     _stopRoll();
     setState(() {
@@ -759,20 +761,32 @@ class _HomePageState extends State<HomePage> {
       });
     });
 
-    List<WordItem>? newWords;
-    try {
-      if (_api.isLoggedIn && !cat.id.startsWith('fallback_')) {
+    List<WordItem> newWords;
+    if (!cat.id.startsWith('fallback_')) {
+      try {
         newWords = await _api.drawWords(
           categoryId: cat.id,
           lockedWordIds: lockedIds,
           previousWordIds: previousIds,
           direction: direction,
         );
+      } catch (e) {
+        if (!mounted) return;
+        // 다시 뽑기 전 상태로 되돌린다
+        _stopRoll();
+        setState(() {
+          busy = false;
+          words = prevWords;
+          idea = prevIdea;
+          guide = prevGuide;
+          saved = prevSaved;
+          pending = prevPending;
+        });
+        _snack('다시 뽑지 못했어요: $e');
+        return;
       }
-    } catch (_) {}
-
-    // Fallback if not server
-    if (newWords == null || newWords.isEmpty) {
+    } else {
+      // 비로그인: 앱에 든 예시 단어
       final used = <String>{for (final w in words) if (w.locked) w.text};
       newWords = List.generate(words.length, (i) {
         if (words[i].locked) return words[i].copy();
