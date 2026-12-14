@@ -25,6 +25,7 @@ class _Server {
   Completer<http.Response>? postReply;
   int feedLoads = 0, reactionCalls = 0, postCalls = 0;
   bool categoriesFail = false;
+  bool shareWithoutLink = false;
   final categories = <Map<String, Object>>[
     {'id': 'c1', 'name': '서버분야', 'wordCount': 100},
   ];
@@ -63,7 +64,9 @@ class _Server {
         if (postReply != null) return postReply!.future;
         return jsonReply(201, {'postId': 'p9'});
       case ('POST', '/app/shares'):
-        return jsonReply(201, {'postId': 'p8'}); // 링크가 빠진 응답
+        if (shareWithoutLink) return jsonReply(201, {'postId': 'p8'});
+        // 서버는 자기 설정값으로 주소를 만든다. 공개 주소를 모르는 서버는 localhost를 준다.
+        return jsonReply(201, {'postId': 'p8', 'shareCode': 'abc123', 'shareUrl': 'http://localhost:8080/s/abc123'});
       case ('GET', '/app/posts'):
         feedLoads++;
         return jsonReply(200, {
@@ -461,6 +464,7 @@ void main() {
     });
 
     testWidgets('서버가 공유 링크를 주지 않으면 복사했다고 하지 않고 실패를 알린다', (tester) async {
+      server.shareWithoutLink = true;
       await run(tester, const MaterialApp(home: HomePage()), () async {
         await drawAndCreate(tester);
 
@@ -472,6 +476,22 @@ void main() {
         // then
         expect(find.textContaining('복사되었어요'), findsNothing);
         expect(find.textContaining('링크를 만들지 못했어요'), findsOneWidget);
+      });
+    });
+
+    testWidgets('공유 링크는 서버가 준 localhost 주소가 아니라 앱이 접속한 서버 주소로 만든다', (tester) async {
+      await run(tester, const MaterialApp(home: HomePage()), () async {
+        // given: 앱은 http://test.local 서버에 접속해 있다
+        await drawAndCreate(tester);
+
+        // when
+        await tester.tap(find.text('링크 복사'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+
+        // then: 다른 기기에서도 열리는 주소다
+        expect(find.textContaining('http://test.local/s/abc123'), findsOneWidget);
+        expect(find.textContaining('localhost'), findsNothing);
       });
     });
 
