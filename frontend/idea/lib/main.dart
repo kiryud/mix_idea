@@ -100,6 +100,8 @@ IdeaItem makeOfflineIdea(List<WordItem> ws, String catName, {int prev = -1, Rand
   );
 }
 
+Future<void> copyIdea(IdeaItem idea) => Clipboard.setData(ClipboardData(text: '아이디어: ${idea.title}\n${idea.content}'));
+
 String whenLabel(DateTime at) {
   final d = DateTime.now().difference(at);
   if (d.inMinutes < 1) return '방금';
@@ -973,7 +975,7 @@ class _HomePageState extends State<HomePage> {
       _snack('링크 생성 실패: $e');
       return;
     }
-    await Clipboard.setData(ClipboardData(text: '아이디어: ${idea!.title}\n${idea!.content}'));
+    await copyIdea(idea!);
     _snack('아이디어 텍스트가 클립보드에 복사되었어요.');
   }
 
@@ -2039,8 +2041,7 @@ class _SavedIdeaSheetState extends State<SavedIdeaSheet> {
   }
 
   Future<void> _copy() async {
-    final idea = widget.record.idea;
-    await Clipboard.setData(ClipboardData(text: '아이디어: ${idea.title}\n${idea.content}'));
+    await copyIdea(widget.record.idea);
     if (mounted) setState(() => _notice = '아이디어가 복사되었어요.');
   }
 
