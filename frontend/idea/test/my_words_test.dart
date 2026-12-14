@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -15,11 +16,15 @@ class FakeServer {
   bool listFails = false;
   bool excludeFails = false;
 
+  /// 정해 두면 빼기·삭제 응답을 이것이 끝날 때까지 미룬다.
+  Completer<void>? hold;
+
   Future<http.Response> handle(http.Request req) async {
     http.Response json(int status, Object body) =>
         http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
     final path = req.url.path;
     if (path.startsWith('/app/user-words/') && req.method == 'DELETE') {
+      await hold?.future;
       words.removeWhere((w) => w['id'] == path.split('/').last);
       return http.Response('', 204);
     }
@@ -44,6 +49,7 @@ class FakeServer {
       });
     }
     if (path.startsWith('/app/category-words/') && req.method == 'PUT') {
+      await hold?.future;
       if (excludeFails) return json(422, {'message': '더 뺄 수 없습니다.'});
       final body = jsonDecode(req.body) as Map<String, dynamic>;
       final id = path.split('/')[3];
@@ -186,6 +192,31 @@ void main() {
       expect(find.byTooltip('가 내 뽑기에서 빼기'), findsOneWidget);
     });
   });
+
+  for (final (action, button) in [('빼기', '가 내 뽑기에서 빼기'), ('삭제', '별빛우산 삭제')]) {
+    testWidgets('$action 응답을 기다리는 동안에도 추가 버튼과 다른 단어 버튼은 그대로 쓸 수 있다', (tester) async {
+      server.words.add({'id': 'm1', 'text': '별빛우산'});
+      await run(tester, () async {
+        bool enabled(Finder f) => tester.widget<ButtonStyleButton>(f).onPressed != null;
+        final addButton = find.widgetWithText(FilledButton, '추가');
+        final otherWord = find.descendant(of: find.byTooltip('나 내 뽑기에서 빼기'), matching: find.byType(TextButton));
+        await open(tester);
+
+        server.hold = Completer<void>();
+        await tester.tap(find.byTooltip(button));
+        await tester.pump();
+        expect(enabled(addButton), isTrue);
+        expect(enabled(otherWord), isTrue);
+        await add(tester, '달빛');
+        expect(find.widgetWithText(ListTile, '달빛'), findsOneWidget);
+
+        server.hold!.complete();
+        await tester.pumpAndSettle();
+        expect(find.byTooltip(button), findsNothing);
+        expect(find.widgetWithText(ListTile, '달빛'), findsOneWidget);
+      });
+    });
+  }
 
   testWidgets('뺄 수 없으면 이유를 보여 주고 목록은 그대로 둔다', (tester) async {
     server.excludeFails = true;
