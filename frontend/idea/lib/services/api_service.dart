@@ -457,4 +457,23 @@ class ApiService {
 
   Future<void> deleteSavedIdea(String ideaId) =>
       _request('/app/saved-ideas/${Uri.encodeComponent(ideaId)}', method: 'DELETE');
+
+  // 14. 내가 추가한 단어 (본인 뽑기에만 나온다)
+  Future<List<WordItem>> getMyWords(String categoryId) async {
+    final res = await _request('/app/user-words', queryParams: {'categoryId': categoryId});
+    final items = res['items'] as List<dynamic>? ?? [];
+    return items.map((e) => WordItem.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  Future<WordItem> addMyWord(String categoryId, String text) async {
+    final res = await _request(
+      '/app/user-words',
+      method: 'POST',
+      body: {'categoryId': categoryId, 'text': text},
+    );
+    return WordItem.fromJson(res as Map<String, dynamic>);
+  }
+
+  Future<void> deleteMyWord(String wordId) =>
+      _request('/app/user-words/${Uri.encodeComponent(wordId)}', method: 'DELETE');
 }
