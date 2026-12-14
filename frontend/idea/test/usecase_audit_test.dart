@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -482,12 +483,15 @@ void main() {
     testWidgets('공유 링크는 서버가 준 localhost 주소가 아니라 앱이 접속한 서버 주소로 만든다', (tester) async {
       await run(tester, const MaterialApp(home: HomePage()), () async {
         // given: 앱은 http://test.local 서버에 접속해 있다
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
+        addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
         await drawAndCreate(tester);
 
         // when
         await tester.tap(find.text('링크 복사'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
 
         // then: 다른 기기에서도 열리는 주소다
         expect(find.textContaining('http://test.local/s/abc123'), findsOneWidget);

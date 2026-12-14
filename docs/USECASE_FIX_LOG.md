@@ -22,7 +22,7 @@
 | A10 | 카테고리 불러오는 중 표시 없음 | Green | 〃 |
 | A11 | 피드 날짜가 UTC | Green | `피드` |
 | B1 | 글을 복사하는데 버튼 이름이 '링크 복사' | Green | `그 밖의 구성요소` |
-| B2 | main 공유 링크가 localhost:8080 주소 | 미착수 | 설정 문제 |
+| B2 | 공유 링크가 localhost:8080 주소 | Green (앱 쪽) | `2차 점검` 공유 링크 |
 | B3 | 홈의 뒤로가기 버튼이 동작 없음, 피드에 메뉴 없음 | Green | `그 밖의 구성요소` |
 | B4 | 카테고리를 바꿔도 방향성이 남음 | Green | 〃 |
 | B5 | 첫 뽑기에 진행 표시 없음 | Green | 〃 |
@@ -62,5 +62,12 @@
 
 ## 남은 일
 
-- B2: main 서버 공개 주소가 정해지면 `deploy/classroom-eks/apps/team4/spring.yaml`에 `SERVER_PUBLIC_URL` 추가.
+- B2 후속: 아래 '공개 주소 조사' 참고.
 - 시연 앱(`mix_idea-demo/demo-web-build`)은 이 브랜치로 다시 빌드해야 수정이 반영된다.
+
+## 공개 주소 조사 (2026-12-15 00:40)
+
+- `https://daelim.minq.live/team4` 는 dev 배포(Lightsail, `aiMode: mock`)다. 앱의 기본 서버 주소가 이미 이것이다.
+- main(k3s `classroom`, `k8s.minq.live`)에는 Ingress 컨트롤러가 없다. 교수님 예제는 `team` 네임스페이스에 NodePort 30080(`spring-public`)을 열고, 클러스터 밖 서버의 Caddy가 `https://daelim.minq.live/main/` 만 그 포트로 넘긴다. `/main4` 같은 팀별 main 경로는 없다(안내 문구만 돌아온다).
+- 따라서 team4 main의 공개 주소는 클러스터 밖 Caddy에 경로가 추가돼야 생긴다. kubectl 권한으로는 그 설정을 바꿀 수 없다.
+- 앱 쪽 수정: 공유 링크를 서버가 준 `shareUrl` 대신 `앱이 접속한 서버 주소 + /s/공유코드`로 만든다. `https://daelim.minq.live/team4/s/...` 경로가 spring까지 가는 것은 확인했다.

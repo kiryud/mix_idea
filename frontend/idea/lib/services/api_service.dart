@@ -413,6 +413,10 @@ class ApiService {
       auth: true,
       body: {'ideaId': ideaId},
     );
+    // 서버는 설정값(SERVER_PUBLIC_URL)으로 주소를 만드는데, 설정이 없으면 localhost가 된다.
+    // 앱이 지금 접속해 있는 서버 주소는 다른 기기에서도 열리므로 그 주소에 공유 코드를 붙인다.
+    final code = res['shareCode'] as String? ?? '';
+    if (code.isNotEmpty) return '$_baseUrl/s/$code';
     return res['shareUrl'] as String? ?? '';
   }
 
