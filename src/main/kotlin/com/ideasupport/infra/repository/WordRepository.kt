@@ -22,4 +22,10 @@ interface WordRepository : JpaRepository<WordEntity, String> {
 		@Param("userIdx") userIdx: Long,
 		@Param("categoryId") categoryId: String,
 	): List<WordEntity>
+
+	@Query("select e.wordId from ExcludedWordEntity e where e.userIdx = :userIdx and e.categoryId = :categoryId")
+	fun findExcludedIds(
+		@Param("userIdx") userIdx: Long,
+		@Param("categoryId") categoryId: String,
+	): List<String>
 }

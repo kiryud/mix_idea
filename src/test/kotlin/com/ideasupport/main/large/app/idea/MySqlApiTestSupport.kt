@@ -88,7 +88,8 @@ abstract class MySqlApiTestSupport {
 	@BeforeEach fun resetDedicatedDatabase() {
 		check(jdbc.dataSource!!.connection.use { it.catalog }.endsWith("_test")) { "Refusing to clean a non-test database" }
 		jdbc.update("UPDATE ideas SET parent_idea_id=NULL WHERE parent_idea_id IS NOT NULL")
-		listOf("excluded_words", "user_words", "saved_ideas", "reactions", "posts", "recipes", "idea_words", "ideas").forEach { jdbc.update("DELETE FROM $it") }
+		val tables = listOf("excluded_words", "user_words", "saved_ideas", "reactions", "posts", "recipes", "idea_words", "ideas")
+		tables.forEach { jdbc.update("DELETE FROM $it") }
 		jdbc.update("DELETE cw FROM category_words cw JOIN categories c ON c.id=cw.category_id WHERE c.kind <> 'default'")
 		jdbc.update("DELETE FROM categories WHERE kind <> 'default'")
 		jdbc.update("DELETE FROM users")
