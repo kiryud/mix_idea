@@ -92,8 +92,8 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
       );
 
   List<Widget> _content() {
-    if (!_api.isLoggedIn) return [_message('로그인하면 나만 쓰는 단어를 추가할 수 있어요')];
-    if (!_fromServer) return [_message('서버에서 카테고리를 불러오지 못해 지금은 추가할 수 없어요')];
+    if (!_api.isLoggedIn) return [_message('로그인하면 단어를 추가하거나 뺄 수 있어요')];
+    if (!_fromServer) return [_message('서버에서 카테고리를 불러오지 못해 지금은 관리할 수 없어요')];
     final words = _words ?? const <WordItem>[];
     final excludedCount = _categoryWords.where((w) => w.excluded).length;
     return [
@@ -182,7 +182,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('‘${widget.category.name}’ 내 단어', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              Text('‘${widget.category.name}’ 카테고리 관리', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
               const Text('추가하거나 뺀 단어는 내 뽑기에만 적용돼요', style: TextStyle(fontSize: 13)),
               const SizedBox(height: 16),
