@@ -623,6 +623,9 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  /// 비로그인용 예시 카테고리인지. 아니면 항상 서버를 쓰고 실패를 그대로 알린다.
+  bool _isExample(CategoryItem c) => c.id.startsWith('fallback_');
+
   Future<void> _fetchCategories() async {
     setState(() {
       loadingCategories = true;
@@ -695,7 +698,7 @@ class _HomePageState extends State<HomePage> {
       saved = false;
     });
 
-    if (!cat.id.startsWith('fallback_')) {
+    if (!_isExample(cat)) {
       try {
         final result = await _api.drawWords(
           categoryId: cat.id,
@@ -762,7 +765,7 @@ class _HomePageState extends State<HomePage> {
     });
 
     List<WordItem> newWords;
-    if (!cat.id.startsWith('fallback_')) {
+    if (!_isExample(cat)) {
       try {
         newWords = await _api.drawWords(
           categoryId: cat.id,
@@ -847,7 +850,7 @@ class _HomePageState extends State<HomePage> {
 
     setState(() => loading = true);
 
-    if (!cat.id.startsWith('fallback_')) {
+    if (!_isExample(cat)) {
       try {
         final resIdea = await _api.createIdea(
           categoryId: cat.id,

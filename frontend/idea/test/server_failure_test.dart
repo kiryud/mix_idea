@@ -202,6 +202,4 @@ void main() {
       expect(find.textContaining('제미나이 1회1,1회2,1회3'), findsOneWidget);
     });
   });
-
-//INSERT
 }
