@@ -125,6 +125,20 @@ void main() {
     });
   });
 
+  testWidgets('목록을 불러오지 못해도 입력칸이 보이고 단어를 추가할 수 있다', (tester) async {
+    server.listFails = true;
+    await run(tester, () async {
+      await open(tester);
+      expect(find.widgetWithText(TextField, '추가할 단어'), findsOneWidget);
+
+      server.listFails = false;
+      await add(tester, '별빛우산');
+      expect(server.words.single['text'], '별빛우산');
+      expect(find.widgetWithText(ListTile, '별빛우산'), findsOneWidget);
+      expect(find.textContaining('불러오지 못했어요'), findsNothing);
+    });
+  });
+
   testWidgets('지금 뽑혀 있는 내 단어는 지울 수 없다', (tester) async {
     server.words.add({'id': 'm1', 'text': '별빛우산'});
     await run(tester, () async {
