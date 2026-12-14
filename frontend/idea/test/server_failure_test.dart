@@ -179,5 +179,29 @@ void main() {
     });
   });
 
+  testWidgets('아이디어 만들기가 실패하면 예시 문장 대신 오류를 알리고 다시 만들 수 있다', (tester) async {
+    await home(tester, () async {
+      // given: 단어를 뽑았고 아이디어 서버가 실패한다
+      await selectCategory(tester);
+      await tap(tester, '단어 뽑기');
+      server.fails.add('/app/ideas');
+
+      // when: 아이디어를 만든다
+      await tapAndFail(tester, '아이디어 만들기');
+
+      // then: 오류를 알리고, 예시 아이디어 없이 뽑은 단어가 남는다
+      expect(find.textContaining('아이디어를 만들지 못했어요: 서버 고장'), findsOneWidget);
+      expect(find.text('Mock'), findsNothing);
+      expectWords(['1회1', '1회2', '1회3']);
+
+      // when: 서버가 돌아온 뒤 다시 누른다
+      server.fails.clear();
+      await tap(tester, '아이디어 만들기');
+
+      // then: 같은 단어로 서버가 만든 아이디어가 나온다
+      expect(find.textContaining('제미나이 1회1,1회2,1회3'), findsOneWidget);
+    });
+  });
+
 //INSERT
 }
