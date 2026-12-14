@@ -596,6 +596,7 @@ class _HomePageState extends State<HomePage> {
   GuideItem? guide;
 
   bool loadingCategories = false;
+  String? _categoryError; // 서버에서 카테고리를 못 받은 이유
   bool loading = false, busy = false, saved = false;
   bool _saving = false;
   _Pending? pending;
@@ -623,22 +624,26 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _fetchCategories() async {
-    setState(() => loadingCategories = true);
-    try {
-      if (_api.isLoggedIn) {
+    setState(() {
+      loadingCategories = true;
+      _categoryError = null;
+    });
+    if (_api.isLoggedIn) {
+      try {
         final list = await _api.getCategories();
-        if (mounted) {
-          setState(() {
-            serverCategories = list;
-            _chipCats = _pickChipCats(list);
-            loadingCategories = false;
-          });
-          return;
-        }
+        if (!mounted) return;
+        setState(() {
+          serverCategories = list;
+          _chipCats = _pickChipCats(list);
+        });
+      } catch (e) {
+        _categoryError = '$e';
       }
-    } catch (_) {}
+      if (mounted) setState(() => loadingCategories = false);
+      return;
+    }
 
-    // Fallback: 오프라인 기본 카테고리
+    // 비로그인: 앱에 든 예시 카테고리
     if (mounted) {
       setState(() {
         serverCategories = kFallbackCats
@@ -1111,6 +1116,13 @@ class _HomePageState extends State<HomePage> {
               children: [
                 _catRow(p),
                 ..._suggestions(p),
+                if (_categoryError != null)
+                  Row(children: [
+                    Expanded(
+                      child: Text('카테고리를 불러오지 못했어요.\n$_categoryError', style: TextStyle(color: p.danger, fontSize: 13)),
+                    ),
+                    TextButton(onPressed: _fetchCategories, child: const Text('다시 시도')),
+                  ]),
                 if (selectedCategory != null)
                   Align(
                     alignment: Alignment.centerRight,
