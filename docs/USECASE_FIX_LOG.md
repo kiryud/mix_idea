@@ -94,3 +94,14 @@
 - 같은 페이지 2번 Should 7 "단어 직접 추가는 일부"는 내 단어 관리 화면이 생긴 지금 기준으로 다시 적어야 한다.
 - 이 브랜치는 아직 dev에 병합되지 않았다. "push → Actions → 배포" 기록에 이번 수정을 남기려면 PR이 필요하다.
 - team4 main 공개 주소는 교수님 서버의 Caddy 설정이 있어야 해서 kubectl로는 만들 수 없다. 클러스터는 건드리지 않았다.
+
+## main 공개 경로 재확인 (2026-12-15 01:25, 읽기 전용)
+
+교수님 자료(예제 저장소 `MinQDU014/idea-support-server`의 마크다운 16개와 `deploy/classroom-eks`) 기준으로 다시 확인했다. 클러스터에는 아무것도 만들지 않았다.
+
+- 자료에 적힌 main 접속 방법은 `kubectl proxy`의 Service proxy 주소와 `kubectl port-forward`뿐이다(`deploy/classroom-eks/README.md` 7절, 8절). README 54~55행은 "NodePort는 공개하지 않는다", "외부 LoadBalancer는 기본 구성에 없다"고 적는다.
+- 공개용 설정은 예제 `team` 공간의 `spring-public` 하나다. 주석에 목적이 "강사 PC의 Locust"로 적혀 있고, 서버의 Caddy가 `/main/`만 이 포트(30080)로 넘긴다. 팀별 main 공개 주소는 자료 어디에도 없다.
+- 클러스터 전체에서 ClusterIP가 아닌 Service는 그 `spring-public` 하나뿐이다. 다른 팀(1, 2, 3, 8)도 전부 ClusterIP만 있다. IngressClass, Ingress, Gateway는 0개다.
+- 밖에서 열린 포트는 80과 443뿐이다(6443, 30080 등은 닫힘). 노드는 사설 IP(192.168.88.164)라서 team4에 NodePort나 LoadBalancer를 만들어도 밖에서 닿지 않는다.
+
+결론: 자료에 팀 main을 공개하는 방법이 없으므로 만들지 않는다. main은 자료대로 kubectl proxy로 보여 준다.
