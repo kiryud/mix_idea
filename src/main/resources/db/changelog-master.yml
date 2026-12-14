@@ -11,3 +11,5 @@ databaseChangeLog:
       file: db/v4/001-animal-category.sql
   - include:
       file: db/v4/002-more-categories.sql
+  - include:
+      file: db/v5/001-saved-ideas.sql

@@ -49,6 +49,8 @@ class DomainApiTest : MySqlApiTestSupport() {
 			Triple("POST", "/app/ideas/missing/recombine", null), Triple("POST", "/app/ideas/missing/recipe", null),
 			Triple("POST", "/app/shares", mapOf("ideaId" to "i")), Triple("POST", "/app/posts", mapOf("ideaId" to "i")),
 			Triple("GET", "/app/posts", null), Triple("PUT", "/app/posts/missing/reaction", mapOf("kind" to "like")),
+			Triple("POST", "/app/saved-ideas", mapOf("ideaId" to "i")), Triple("GET", "/app/saved-ideas", null),
+			Triple("DELETE", "/app/saved-ideas/missing", null),
 		).map { (method, path, body) -> dynamicTest("$method $path") { request(method, path, body, expected = 401) } }
 
 	@TestFactory fun `invalid user inputs return 400 JSON without starting AI`() =

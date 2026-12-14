@@ -439,5 +439,22 @@ class ApiService {
       body: {'kind': kind},
     );
   }
-}
 
+  // 13. 내 저장 기록 (서버 DB)
+  Future<List<Map<String, dynamic>>> getSavedIdeas() async {
+    final res = await _request('/app/saved-ideas');
+    return (res['items'] as List<dynamic>? ?? []).cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> saveIdea(String ideaId, List<String> tiers) async {
+    final res = await _request(
+      '/app/saved-ideas',
+      method: 'POST',
+      body: {'ideaId': ideaId, 'tiers': tiers},
+    );
+    return res['saved'] as Map<String, dynamic>;
+  }
+
+  Future<void> deleteSavedIdea(String ideaId) =>
+      _request('/app/saved-ideas/${Uri.encodeComponent(ideaId)}', method: 'DELETE');
+}
