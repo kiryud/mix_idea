@@ -43,7 +43,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
       final words = await _api.getMyWords(widget.category.id);
       if (mounted) setState(() => _words = words);
     } catch (e) {
-      if (mounted) setState(() => _loadError = '내 단어를 불러오지 못했어요\n$e');
+      if (mounted) setState(() => _loadError = '내 단어 목록을 불러오지 못했어요. 추가는 할 수 있어요.\n$e');
     }
   }
 
@@ -66,8 +66,8 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
     if (text.isEmpty) return;
     await _run(() async {
       final word = await _api.addMyWord(widget.category.id, text);
-      _words = [..._words!, word];
       if (mounted) _ctrl.clear();
+      _words == null ? await _load() : _words = [..._words!, word];
     });
   }
 
@@ -84,13 +84,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
   List<Widget> _content() {
     if (!_api.isLoggedIn) return [_message('로그인하면 나만 쓰는 단어를 추가할 수 있어요')];
     if (!_fromServer) return [_message('서버에서 카테고리를 불러오지 못해 지금은 추가할 수 없어요')];
-    if (_loadError != null) {
-      return [_message(_loadError!), TextButton(onPressed: _load, child: const Text('다시 시도'))];
-    }
-    final words = _words;
-    if (words == null) {
-      return const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
-    }
+    final words = _words ?? const <WordItem>[];
     return [
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +108,15 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
           ),
         ],
       ),
-      if (words.isEmpty) _message('아직 추가한 단어가 없어요'),
+      if (_loadError != null)
+        Row(children: [
+          Expanded(child: Text(_loadError!, style: const TextStyle(fontSize: 12))),
+          TextButton(onPressed: _load, child: const Text('다시 시도')),
+        ])
+      else if (_words == null)
+        const LinearProgressIndicator()
+      else if (words.isEmpty)
+        _message('아직 추가한 단어가 없어요'),
       Flexible(
         child: ListView(
           shrinkWrap: true,
