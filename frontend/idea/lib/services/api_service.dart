@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
@@ -22,7 +20,15 @@ class ApiService {
   factory ApiService() => _instance;
   ApiService._internal();
 
+  /// 배포 서버(dev). 모든 플랫폼이 같은 주소를 쓴다.
+  static const String defaultBaseUrl = 'https://daelim.minq.live/team4';
+  static const Set<String> _oldDefaultBaseUrls = {
+    'http://localhost:8080',
+    'http://10.0.2.2:8080',
+  };
+
   static const String _prefBaseUrlKey = 'api_base_url';
+  static const String _prefBaseUrlMigratedKey = 'api_base_url_migrated';
   static const String _prefSessionKey = 'api_user_session';
 
   String _baseUrl = '';
@@ -34,23 +40,27 @@ class ApiService {
   bool get isLoggedIn => _session != null && _session!.accessToken.isNotEmpty;
   String get baseUrl => _baseUrl;
 
-  static String getDefaultBaseUrl() {
-    if (kIsWeb) {
-      return 'http://localhost:8080';
+  static String getDefaultBaseUrl() => defaultBaseUrl;
+
+  /// 저장된 서버 주소를 읽는다. 예전 기본값(로컬 서버)을 쓰던 기기는 한 번만
+  /// 새 기본값으로 옮기고, 다른 서버에서 받은 로그인 정보도 지운다.
+  /// 그 뒤에 사용자가 직접 입력한 주소는 localhost라도 그대로 쓴다.
+  static Future<String> loadBaseUrl(SharedPreferences prefs) async {
+    final saved = prefs.getString(_prefBaseUrlKey);
+    if (prefs.getBool(_prefBaseUrlMigratedKey) ?? false) {
+      return saved ?? defaultBaseUrl;
     }
-    try {
-      if (Platform.isAndroid) {
-        // Android 에뮬레이터 기본 게이트웨이
-        return 'http://10.0.2.2:8080';
-      }
-    } catch (_) {}
-    return 'http://localhost:8080';
+    await prefs.setBool(_prefBaseUrlMigratedKey, true);
+    if (saved != null && !_oldDefaultBaseUrls.contains(saved)) return saved;
+    await prefs.remove(_prefBaseUrlKey);
+    await prefs.remove(_prefSessionKey);
+    return defaultBaseUrl;
   }
 
   Future<void> init() async {
     if (_initialized) return;
     final prefs = await SharedPreferences.getInstance();
-    _baseUrl = prefs.getString(_prefBaseUrlKey) ?? getDefaultBaseUrl();
+    _baseUrl = await loadBaseUrl(prefs);
 
     final sessionStr = prefs.getString(_prefSessionKey);
     if (sessionStr != null) {

@@ -243,7 +243,7 @@ class AppDrawer extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '백엔드 API URL을 설정합니다:\n(Desktop/Web: http://localhost:8080)\n(Android 에뮬레이터: http://10.0.2.2:8080)',
+              '백엔드 API URL을 설정합니다:\n(기본: ${ApiService.defaultBaseUrl})\n(내 PC 서버: http://localhost:8080, Android 에뮬레이터: http://10.0.2.2:8080)',
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 12),
