@@ -51,6 +51,7 @@ abstract class MySqlApiTestSupport {
 			when (method) {
 				"POST" -> post(path)
 				"PUT" -> put(path)
+				"DELETE" -> delete(path)
 				else -> get(path)
 			}
 		builder.contentType("application/json")
@@ -87,7 +88,7 @@ abstract class MySqlApiTestSupport {
 	@BeforeEach fun resetDedicatedDatabase() {
 		check(jdbc.dataSource!!.connection.use { it.catalog }.endsWith("_test")) { "Refusing to clean a non-test database" }
 		jdbc.update("UPDATE ideas SET parent_idea_id=NULL WHERE parent_idea_id IS NOT NULL")
-		listOf("reactions", "posts", "recipes", "idea_words", "ideas").forEach { jdbc.update("DELETE FROM $it") }
+		listOf("user_words", "saved_ideas", "reactions", "posts", "recipes", "idea_words", "ideas").forEach { jdbc.update("DELETE FROM $it") }
 		jdbc.update("DELETE cw FROM category_words cw JOIN categories c ON c.id=cw.category_id WHERE c.kind <> 'default'")
 		jdbc.update("DELETE FROM categories WHERE kind <> 'default'")
 		jdbc.update("DELETE FROM users")

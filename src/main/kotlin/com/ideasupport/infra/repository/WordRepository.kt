@@ -10,4 +10,16 @@ interface WordRepository : JpaRepository<WordEntity, String> {
 	fun findCategoryWords(
 		@Param("categoryId") categoryId: String,
 	): List<WordEntity>
+
+	@Query("select w from WordEntity w where exists (select 1 from CategoryWordEntity cw where cw.wordId = w.id)")
+	fun findShared(): List<WordEntity>
+
+	@Query(
+		"select w from WordEntity w, UserWordEntity u where u.wordId = w.id and u.userIdx = :userIdx and u.categoryId = :categoryId " +
+			"order by u.createdAt, w.id",
+	)
+	fun findUserWords(
+		@Param("userIdx") userIdx: Long,
+		@Param("categoryId") categoryId: String,
+	): List<WordEntity>
 }

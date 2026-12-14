@@ -53,6 +53,8 @@ API 경로와 JSON은 [API_SPEC.md](API_SPEC.md), 학생 실행은 [README](../R
 | recipes | idea_id PK/FK, food/software/contest/general 분야별 가이드. 기존 plan은 요청 시 현재 유형으로 재생성 |
 | posts | link/feed, 공유 코드 UNIQUE, (idea_id,user_idx,scope) UNIQUE |
 | reactions | (post_id,user_idx) UNIQUE, like/meh/dislike CHECK |
+| saved_ideas | 회원별 저장 기록. (user_idx,idea_id) UNIQUE, 앱이 정한 단어 등급 tiers |
+| user_words | 회원이 직접 추가한 단어의 주인. word_id PK(words 참조), user_idx, category_id. category_words에는 연결하지 않아 본인 뽑기에만 나온다 |
 | match_cache | 입력·후보 풀·AI 버전 해시 키, 선택 ID JSON, 만료 시각 |
 
 카테고리-단어·글-회원·반응 등의 FK를 DB에 둔다. 새 마이그레이션은 `db/v2`이며 새 DB에서 적용·기동을 확인했다.

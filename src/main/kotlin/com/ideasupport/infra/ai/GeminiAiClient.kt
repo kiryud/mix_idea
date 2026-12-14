@@ -1,9 +1,11 @@
 package com.ideasupport.infra.ai
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.stereotype.Component
+import java.io.IOException
 import java.net.URI
 import java.net.http.*
 import java.time.Duration
@@ -29,6 +31,7 @@ class GeminiAiClient(
 ) : AiClient {
 	override val source = "gemini"
 	override val cacheVersion get() = "gemini-$model-v1"
+	private val log = LoggerFactory.getLogger(javaClass)
 	private val permits = Semaphore(maxConcurrent.coerceAtLeast(1))
 
 	override fun generateIdea(
@@ -145,17 +148,7 @@ class GeminiAiClient(
 						"generationConfig" to mapOf("responseMimeType" to "application/json", "responseSchema" to schema),
 					),
 				)
-			val request =
-				HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"))
-					.timeout(
-						Duration.ofSeconds(timeout.coerceAtLeast(1)),
-					).header("Content-Type", "application/json").header("x-goog-api-key", apiKey).POST(HttpRequest.BodyPublishers.ofString(body)).build()
-			val response = http.send(request)
-			when {
-				response.statusCode() == 429 -> throw ServerErrorException(INTERNAL_ERROR_CODE.RATE_LIMITED)
-				response.statusCode() !in 200..299 -> throw ServerErrorException(INTERNAL_ERROR_CODE.AI_UNAVAILABLE)
-			}
-			val root = mapper.readTree(response.body())
+			val root = mapper.readTree(sendWithRetry(body, timeout.coerceAtLeast(1)))
 			val candidate = root.path("candidates").firstOrNull() ?: throw ServerErrorException(INTERNAL_ERROR_CODE.AI_RESPONSE_INVALID)
 			if (candidate.path("finishReason").asText() != "STOP") throw ServerErrorException(INTERNAL_ERROR_CODE.AI_RESPONSE_INVALID)
 			val text =
@@ -164,8 +157,6 @@ class GeminiAiClient(
 				}.joinToString("") { it.path("text").asText("") }
 			if (text.isBlank() || text.length > 50000) throw ServerErrorException(INTERNAL_ERROR_CODE.AI_RESPONSE_INVALID)
 			return text
-		} catch (ex: HttpTimeoutException) {
-			throw ServerErrorException(INTERNAL_ERROR_CODE.AI_TIMEOUT)
 		} catch (ex: InterruptedException) {
 			Thread.currentThread().interrupt()
 			throw ServerErrorException(INTERNAL_ERROR_CODE.AI_TIMEOUT)
@@ -177,6 +168,67 @@ class GeminiAiClient(
 			permits.release()
 		}
 	}
+
+	/** 일시 오류만 한 번 더 시도한다. 두 번의 시도와 대기 시간은 모두 timeoutSeconds 안에서 쓴다. */
+	private fun sendWithRetry(
+		body: String,
+		timeoutSeconds: Long,
+	): String {
+		val startedAt = System.nanoTime()
+		val limitMs = timeoutSeconds * 1000
+		var attempt = 1
+		while (true) {
+			val remainingMs = (limitMs - elapsedMs(startedAt)).coerceAtLeast(1)
+			val failure =
+				try {
+					val response = http.send(createRequest(body, remainingMs))
+					if (response.statusCode() in 200..299) return response.body()
+					describeHttpFailure(response.statusCode(), response.body())
+				} catch (ex: IOException) {
+					val code = if (ex is HttpTimeoutException) INTERNAL_ERROR_CODE.AI_TIMEOUT else INTERNAL_ERROR_CODE.AI_UNAVAILABLE
+					CallFailure(code, true, "exception=${ex.javaClass.simpleName}")
+				}
+			val elapsed = elapsedMs(startedAt)
+			val shouldRetry = failure.isTransient && attempt < MAX_ATTEMPTS && limitMs - elapsed >= RETRY_BACKOFF_MS + MIN_RETRY_MS
+			log.warn("Gemini call failed: {} attempt={}/{} elapsedMs={} retry={}", failure.reason, attempt, MAX_ATTEMPTS, elapsed, shouldRetry)
+			if (!shouldRetry) throw ServerErrorException(failure.code)
+			Thread.sleep(RETRY_BACKOFF_MS)
+			attempt++
+		}
+	}
+
+	private fun createRequest(
+		body: String,
+		timeoutMs: Long,
+	): HttpRequest =
+		HttpRequest.newBuilder(URI.create("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent"))
+			.timeout(Duration.ofMillis(timeoutMs))
+			.header("Content-Type", "application/json")
+			.header("x-goog-api-key", apiKey)
+			.POST(HttpRequest.BodyPublishers.ofString(body))
+			.build()
+
+	private fun describeHttpFailure(
+		status: Int,
+		body: String?,
+	): CallFailure {
+		val error = runCatching { mapper.readTree(body.orEmpty()).path("error") }.getOrNull()
+		val providerStatus = maskForLog(error?.path("status")?.asText("").orEmpty())
+		val providerMessage = maskForLog(error?.path("message")?.asText("").orEmpty())
+		return CallFailure(
+			if (status == 429) INTERNAL_ERROR_CODE.RATE_LIMITED else INTERNAL_ERROR_CODE.AI_UNAVAILABLE,
+			status in TRANSIENT_STATUSES,
+			"http=$status status=$providerStatus message=$providerMessage",
+		)
+	}
+
+	/** API 키를 가리고 한 줄로 짧게 줄인다. */
+	private fun maskForLog(text: String): String =
+		text.replace(apiKey, "***").replace(Regex("AIza[0-9A-Za-z_-]+"), "***").replace(Regex("\\s+"), " ").take(200)
+
+	private fun elapsedMs(startedAt: Long): Long = Duration.ofNanos(System.nanoTime() - startedAt).toMillis()
+
+	private data class CallFailure(val code: INTERNAL_ERROR_CODE, val isTransient: Boolean, val reason: String)
 
 	private fun obj(properties: Map<String, Any>): Map<String, Any> =
 		mapOf(
@@ -199,4 +251,11 @@ class GeminiAiClient(
 				"steps" to mapOf("type" to "ARRAY", "items" to obj(mapOf("order" to mapOf("type" to "INTEGER"), "title" to str(), "description" to str()))),
 			),
 		)
+
+	private companion object {
+		const val MAX_ATTEMPTS = 2
+		const val RETRY_BACKOFF_MS = 250L
+		const val MIN_RETRY_MS = 1000L
+		val TRANSIENT_STATUSES = setOf(429, 500, 502, 503, 504)
+	}
 }

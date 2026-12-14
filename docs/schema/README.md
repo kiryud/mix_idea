@@ -22,7 +22,7 @@ dbdiagram.io 편집기에 직접 작성하고 화면에서 관계도를 확인�
 
 ## 관계를 읽는 순서
 
-11개 테이블, 66개 컬럼, 12개 FK다. Liquibase 자체 관리 테이블인 `databasechangelog`, `databasechangeloglock`은 관계도에서 제외했다.
+12개 테이블, 71개 컬럼, 14개 FK다. 관계도 이미지, 온라인 링크, `idea-support.schema.json`에는 12월에 추가한 `saved_ideas`가 아직 없다. Liquibase 자체 관리 테이블인 `databasechangelog`, `databasechangeloglock`은 관계도에서 제외했다.
 
 | 영역 | 테이블과 관계 |
 | --- | --- |
@@ -34,6 +34,7 @@ dbdiagram.io 편집기에 직접 작성하고 화면에서 관계도를 확인�
 | 만드는 법 | `recipes.idea_id`는 PK이자 FK다. 아이디어당 만드는 법은 0개 또는 1개다. |
 | 공유와 피드 | `posts`가 아이디어와 작성 회원을 참조한다. `scope`로 link와 feed를 구분한다. |
 | 반응 | `reactions`가 글과 회원을 참조한다. `(post_id, user_idx)`는 유일하므로 글당 회원 반응은 1개다. |
+| 저장 기록 | `saved_ideas`가 회원과 아이디어를 참조한다. `(user_idx, idea_id)`는 유일하다. |
 | 내부 기반 | `match_cache`는 의미 매칭 결과 캐시, `ip`는 기존 IP 제어용 테이블이다. |
 
 ## 구조가 바뀔 때 업데이트할 곳

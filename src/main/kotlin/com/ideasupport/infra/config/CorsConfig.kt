@@ -13,7 +13,7 @@ class CorsConfig(
 			val config = CorsConfiguration()
 			val list = origins.split(",").map { it.trim() }.filter { it.isNotBlank() }
 			config.allowedOriginPatterns = list + listOf("http://localhost:*", "http://127.0.0.1:*")
-			config.allowedMethods = listOf("GET", "POST", "PUT", "OPTIONS")
+			config.allowedMethods = listOf("GET", "POST", "PUT", "DELETE", "OPTIONS")
 			config.allowedHeaders = listOf("Authorization", "Content-Type", "Accept")
 			config.exposedHeaders = listOf("Retry-After")
 			config.allowCredentials = false

@@ -17,8 +17,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _idCtrl = TextEditingController(text: 'student01');
-  final _pwCtrl = TextEditingController(text: 'DEMO_PASSWORD');
+  final _idCtrl = TextEditingController();
+  final _pwCtrl = TextEditingController();
   bool _loading = false;
   String? _errorMsg;
 
@@ -70,7 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '스프링부트 서버 API URL을 입력하세요:\n(Web/Desktop: http://localhost:8080)\n(Android 애뮬레이터: http://10.0.2.2:8080)',
+              '스프링부트 서버 API URL을 입력하세요:\n(기본: ${ApiService.defaultBaseUrl})\n(내 PC 서버: http://localhost:8080, Android 에뮬레이터: http://10.0.2.2:8080)',
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 12),
@@ -78,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: ctrl,
               decoration: const InputDecoration(
                 border: OutlineInputBorder(),
-                hintText: 'http://localhost:8080',
+                hintText: ApiService.defaultBaseUrl,
               ),
             ),
           ],

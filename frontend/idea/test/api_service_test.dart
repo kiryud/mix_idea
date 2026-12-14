@@ -46,6 +46,48 @@ void main() {
     await api.logout();
   });
 
+  group('기본 서버 주소', () {
+    const server = 'https://daelim.minq.live/team4';
+
+    Future<SharedPreferences> prefsWith(Map<String, Object> values) {
+      SharedPreferences.setMockInitialValues(values);
+      return SharedPreferences.getInstance();
+    }
+
+    test('저장된 주소가 없으면 배포 서버를 쓴다', () async {
+      expect(ApiService.getDefaultBaseUrl(), server);
+      expect(await ApiService.loadBaseUrl(await prefsWith({})), server);
+    });
+
+    for (final old in ['http://localhost:8080', 'http://10.0.2.2:8080']) {
+      test('예전 기본값 $old 은 배포 서버로 바꾸고 로그인 정보를 지운다', () async {
+        final prefs = await prefsWith({
+          'api_base_url': old,
+          'api_user_session': '{}',
+        });
+        expect(await ApiService.loadBaseUrl(prefs), server);
+        expect(prefs.getString('api_base_url'), isNull);
+        expect(prefs.getString('api_user_session'), isNull);
+      });
+    }
+
+    test('직접 입력한 다른 주소와 로그인 정보는 유지한다', () async {
+      final prefs = await prefsWith({
+        'api_base_url': 'http://192.168.0.5:8080',
+        'api_user_session': '{}',
+      });
+      expect(await ApiService.loadBaseUrl(prefs), 'http://192.168.0.5:8080');
+      expect(prefs.getString('api_user_session'), '{}');
+    });
+
+    test('한 번 옮긴 뒤 직접 입력한 localhost는 유지한다', () async {
+      final prefs = await prefsWith({});
+      await ApiService.loadBaseUrl(prefs);
+      await prefs.setString('api_base_url', 'http://localhost:8080');
+      expect(await ApiService.loadBaseUrl(prefs), 'http://localhost:8080');
+    });
+  });
+
   group('로그인', () {
     test('토큰과 프로필을 세션에 저장한다', () async {
       final requests = <http.Request>[];
