@@ -71,3 +71,26 @@
 - main(k3s `classroom`, `k8s.minq.live`)에는 Ingress 컨트롤러가 없다. 교수님 예제는 `team` 네임스페이스에 NodePort 30080(`spring-public`)을 열고, 클러스터 밖 서버의 Caddy가 `https://daelim.minq.live/main/` 만 그 포트로 넘긴다. `/main4` 같은 팀별 main 경로는 없다(안내 문구만 돌아온다).
 - 따라서 team4 main의 공개 주소는 클러스터 밖 Caddy에 경로가 추가돼야 생긴다. kubectl 권한으로는 그 설정을 바꿀 수 없다.
 - 앱 쪽 수정: 공유 링크를 서버가 준 `shareUrl` 대신 `앱이 접속한 서버 주소 + /s/공유코드`로 만든다. `https://daelim.minq.live/team4/s/...` 경로가 spring까지 가는 것은 확인했다.
+
+## 기말 기준 대조 (2026-12-15 01:30)
+
+교수님 노션 "기말 평가 안내" 3-2에 "시연은 `daelim.minq.live/팀번호` 주소에서 합니다"라고 적혀 있다.
+따라서 앱이 붙어야 하는 서버는 Mac 터널(localhost:8080)이 아니라 `https://daelim.minq.live/team4`(교수님 서버의 dev 배포)다.
+
+확인한 것 (모두 읽기 전용)
+
+- 앱 기본 서버 주소(`ApiService.defaultBaseUrl`)는 이미 `https://daelim.minq.live/team4`다.
+- `/team4/common/health` 200 (database up, aiMode mock), `/team4/common/deploy-demo` version team-v1.
+- `/team4/app/*`는 로그인 없이는 401, `/team4/s/<코드>`는 스프링까지 도달한다. 공유 링크는 이 주소로 만들어지면 밖에서도 열린다.
+- CORS 사전 요청은 `http://localhost:3000` 출처에서 통과한다. 로컬에서 띄운 웹 앱이 이 서버에 붙을 수 있다.
+- dev와 main 브랜치의 `src`, `frontend` 내용은 같다. 서버 코드는 이번 수정에서 바뀌지 않았으므로, 수정 내용은 앱을 이 브랜치로 다시 빌드하면 바로 반영된다.
+- `/team4/demo-web`은 404다. 공개 주소에는 API만 있고 화면은 올라가 있지 않다. 화면은 시연 기기에서 Flutter 앱을 띄워 이 서버에 연결해야 한다.
+
+아직 기준과 어긋나는 것
+
+- 시연용 빌드(`~/project_repo/mix_idea-demo/demo-web-build`)는 예전 코드이고 서버 주소가 localhost:8080(main 터널)이다. 기준대로면 `/team4`에 붙는 새 빌드가 필요하다.
+- dev 서버 AI는 mock이다(교수님 서버 설정). 시연에서 Gemini 문장은 나오지 않는다. main의 Gemini는 kubectl proxy로만 보여 줄 수 있다.
+- 팀 노션 "기말 제출" 3번 테스트 결과 캡처 칸이 비어 있다(Actions Summary 표 캡처 필요).
+- 같은 페이지 2번 Should 7 "단어 직접 추가는 일부"는 내 단어 관리 화면이 생긴 지금 기준으로 다시 적어야 한다.
+- 이 브랜치는 아직 dev에 병합되지 않았다. "push → Actions → 배포" 기록에 이번 수정을 남기려면 PR이 필요하다.
+- team4 main 공개 주소는 교수님 서버의 Caddy 설정이 있어야 해서 kubectl로는 만들 수 없다. 클러스터는 건드리지 않았다.
