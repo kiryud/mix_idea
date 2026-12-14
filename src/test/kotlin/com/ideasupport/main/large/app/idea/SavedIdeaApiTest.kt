@@ -2,6 +2,7 @@ package com.ideasupport.main.large.app.idea
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options
 
 class SavedIdeaApiTest : MySqlApiTestSupport() {
@@ -60,5 +61,13 @@ class SavedIdeaApiTest : MySqlApiTestSupport() {
 		request("POST", path, mapOf("ideaId" to idea(token), "tiers" to listOf("rare", "epic", "unknown")), token, 400)
 		val preflight = options("$path/x").header("Origin", "http://localhost:3000").header("Access-Control-Request-Method", "DELETE")
 		assertEquals(200, mvc.perform(preflight).andReturn().response.status)
+	}
+
+	@Test fun `DB는 같은 회원이 같은 아이디어를 두 번 저장하지 못하게 막는다`() {
+		val (token, _) = member()
+		request("POST", path, mapOf("ideaId" to idea(token)), token, 201)
+		assertThrows(DataIntegrityViolationException::class.java) {
+			jdbc.update("INSERT INTO saved_ideas (id,user_idx,idea_id,created_at) SELECT UUID(),user_idx,idea_id,created_at FROM saved_ideas")
+		}
 	}
 }
