@@ -100,6 +100,8 @@ IdeaItem makeOfflineIdea(List<WordItem> ws, String catName, {int prev = -1, Rand
   );
 }
 
+Future<void> copyIdea(IdeaItem idea) => Clipboard.setData(ClipboardData(text: '아이디어: ${idea.title}\n${idea.content}'));
+
 String whenLabel(DateTime at) {
   final d = DateTime.now().difference(at);
   if (d.inMinutes < 1) return '방금';
@@ -973,7 +975,7 @@ class _HomePageState extends State<HomePage> {
       _snack('링크 생성 실패: $e');
       return;
     }
-    await Clipboard.setData(ClipboardData(text: '아이디어: ${idea!.title}\n${idea!.content}'));
+    await copyIdea(idea!);
     _snack('아이디어 텍스트가 클립보드에 복사되었어요.');
   }
 
@@ -1887,6 +1889,14 @@ class _LogPageState extends State<LogPage> {
     }
   }
 
+  String _tag(SavedRecord s) => '${s.categoryName} · ${whenLabel(s.at)}';
+
+  void _open(SavedRecord s) => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => SavedIdeaSheet(record: s, tag: _tag(s)),
+      );
+
   /// 서버 기록을 읽는 중이거나 못 읽었을 때의 안내. 비로그인이면 아무것도 없다.
   List<Widget> _status(Pal p) => [
         if (loading) const Padding(padding: EdgeInsets.only(bottom: 12), child: LinearProgressIndicator(minHeight: 3)),
@@ -1963,17 +1973,11 @@ class _LogPageState extends State<LogPage> {
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            IdeaCard(
-              idea: s.idea,
-              tag: '${s.categoryName} · ${whenLabel(s.at)}',
-              clamp: !edit,
-              onGuide: s.guide != null ? () => GuideDialog.show(context, s.guide!) : null,
-              onShare: () async {
-                await Clipboard.setData(ClipboardData(text: '아이디어: ${s.idea.title}\n${s.idea.content}'));
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('아이디어가 복사되었어요.')));
-                }
-              },
+            // 보기는 카드를 눌러서, 편집 모드에서는 삭제만 한다
+            InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: edit ? null : () => _open(s),
+              child: IdeaCard(idea: s.idea, tag: _tag(s), clamp: true),
             ),
             if (_storage.usesServer && !_storage.isOnServer(s.id))
               Padding(
@@ -1997,5 +2001,75 @@ class _LogPageState extends State<LogPage> {
           ]),
         ),
     ]);
+  }
+}
+
+/// 저장한 아이디어 하나를 펼쳐 보여 준다. 실행 계획이 없으면 서버 아이디어만 새로 만들 수 있다.
+class SavedIdeaSheet extends StatefulWidget {
+  final SavedRecord record;
+  final String tag;
+  const SavedIdeaSheet({super.key, required this.record, required this.tag});
+
+  @override
+  State<SavedIdeaSheet> createState() => _SavedIdeaSheetState();
+}
+
+class _SavedIdeaSheetState extends State<SavedIdeaSheet> {
+  late GuideItem? _guide = widget.record.guide;
+  bool _loading = false;
+  String? _notice;
+
+  bool get _canCreate => ApiService().isLoggedIn && !widget.record.idea.id.startsWith('local_');
+
+  Future<void> _showGuide() async {
+    if (_loading) return;
+    if (_guide == null) {
+      setState(() {
+        _loading = true;
+        _notice = null;
+      });
+      try {
+        _guide = await ApiService().getGuide(widget.record.idea.id);
+        StorageService().refresh().ignore(); // 다음에 열 때 바로 보이도록 목록도 새로 읽는다.
+      } catch (e) {
+        _notice = '실행 계획을 불러오지 못했어요: $e';
+      }
+      if (!mounted) return;
+      setState(() => _loading = false);
+    }
+    if (_guide != null) await GuideDialog.show(context, _guide!);
+  }
+
+  Future<void> _copy() async {
+    await copyIdea(widget.record.idea);
+    if (mounted) setState(() => _notice = '아이디어가 복사되었어요.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasGuide = _guide != null || _canCreate;
+    final notice = _notice ?? (hasGuide ? null : '저장된 실행 계획이 없어요');
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            IdeaCard(
+              idea: widget.record.idea,
+              tag: widget.tag,
+              onGuide: hasGuide ? _showGuide : null,
+              onShare: _copy,
+            ),
+            if (_loading) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(minHeight: 3)),
+            if (notice != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(notice, textAlign: TextAlign.center, style: TextStyle(color: Pal.of(context).muted, fontSize: 13)),
+              ),
+          ]),
+        ),
+      ),
+    );
   }
 }
