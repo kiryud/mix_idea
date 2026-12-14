@@ -695,25 +695,21 @@ class _HomePageState extends State<HomePage> {
       saved = false;
     });
 
-    try {
-      if (_api.isLoggedIn && !cat.id.startsWith('fallback_')) {
+    if (!cat.id.startsWith('fallback_')) {
+      try {
         final result = await _api.drawWords(
           categoryId: cat.id,
           direction: direction,
         );
-        if (mounted) {
-          setState(() {
-            words = result;
-            busy = false;
-          });
-          return;
-        }
+        if (mounted) setState(() => words = result);
+      } catch (e) {
+        _snack('단어를 뽑지 못했어요: $e');
       }
-    } catch (e) {
-      _snack('서버 단어 뽑기 실패, 오프라인으로 대체합니다: $e');
+      if (mounted) setState(() => busy = false);
+      return;
     }
 
-    // Fallback 로컬 뽑기
+    // 비로그인: 앱에 든 예시 단어
     final pool = kFallbackData[cat.name] ?? ['단어1', '단어2', '단어3', '단어4', '단어5'];
     final picked = <String>[];
     while (picked.length < count && picked.length < pool.length) {
