@@ -91,8 +91,9 @@ void main() {
   }
 
   Future<void> open(WidgetTester tester) async {
-    await tester.tap(find.text('내 단어 추가'));
+    await tester.tap(find.text('내 카테고리 관리'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('’ 카테고리 관리'), findsOneWidget);
   }
 
   Future<void> add(WidgetTester tester, String text) async {
