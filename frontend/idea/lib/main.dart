@@ -847,33 +847,29 @@ class _HomePageState extends State<HomePage> {
 
     setState(() => loading = true);
 
-    try {
-      if (_api.isLoggedIn && !cat.id.startsWith('fallback_')) {
-        // 단어 ID 3개
-        final wordIds = words.map((w) => w.id).where((id) => id.isNotEmpty).toList();
-        if (wordIds.length >= 3) {
-          final resIdea = await _api.createIdea(
-            categoryId: cat.id,
-            categoryName: cat.name,
-            wordIds: wordIds.take(3).toList(),
-            direction: direction,
-          );
-          if (mounted) {
-            setState(() {
-              loading = false;
-              idea = resIdea;
-              guide = null;
-              saved = _storage.isSaved(resIdea.id);
-            });
-            return;
-          }
+    if (!cat.id.startsWith('fallback_')) {
+      try {
+        final resIdea = await _api.createIdea(
+          categoryId: cat.id,
+          categoryName: cat.name,
+          wordIds: words.map((w) => w.id).toList(),
+          direction: direction,
+        );
+        if (mounted) {
+          setState(() {
+            idea = resIdea;
+            guide = null;
+            saved = _storage.isSaved(resIdea.id);
+          });
         }
+      } catch (e) {
+        _snack('아이디어를 만들지 못했어요: $e');
       }
-    } catch (e) {
-      _snack('서버 생성 오류: $e (로컬 생성으로 대체합니다)');
+      if (mounted) setState(() => loading = false);
+      return;
     }
 
-    // Fallback 로컬 생성
+    // 비로그인: 앱에 든 예시 문장으로 만든다
     await Future.delayed(const Duration(milliseconds: 800));
     if (!mounted) return;
     final fallbackIdea = makeOfflineIdea(words, cat.name, rnd: _rnd);
