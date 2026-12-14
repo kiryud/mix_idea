@@ -1116,7 +1116,7 @@ class _HomePageState extends State<HomePage> {
                     alignment: Alignment.centerRight,
                     child: TextButton.icon(
                       icon: const Icon(Icons.edit_note, size: 20),
-                      label: const Text('내 단어 추가'),
+                      label: const Text('내 카테고리 관리'),
                       onPressed: frozen ? null : _showMyWords,
                     ),
                   ),
