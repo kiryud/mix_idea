@@ -72,8 +72,14 @@ class UserWordApiTest : MySqlApiTestSupport() {
 	@Test fun `내 단어는 다른 회원이 만드는 새 카테고리에 섞이지 않는다`() {
 		val (owner, _) = member()
 		val (other, _) = member()
-		repeat(10) { add(owner, "별빛우산$it") }
-		request("POST", "/app/categories", mapOf("name" to "별빛우산"), other, 422)
+		// 마지막 단어는 시연용 AI가 만드는 단어와 글자가 같다.
+		val mine = ((0..9).map { "별빛우산$it" } + "별빛우산 기초").map { add(owner, it)["id"].asText() }
+		val created = request("POST", "/app/categories", mapOf("name" to "별빛우산"), other, 201)["category"]["id"].asText()
+
+		val linked = words.findCategoryWords(created)
+		assertTrue(linked.size >= 10)
+		assertTrue(linked.none { it.id in mine })
+		assertEquals(mine.size, list(owner).size)
 	}
 
 	@Test fun `로그인하지 않았거나 잘못된 단어와 카테고리는 거부한다`() {
