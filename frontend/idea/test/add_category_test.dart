@@ -13,6 +13,13 @@ void main() {
   http.Response json(int status, Object body) =>
       http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
 
+  // 앞 안내가 내려가고 다음 안내가 올라올 때까지 화면을 조금씩 진행한다
+  Future<void> nextSnack(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+  }
+
   // 카테고리 추가 응답을 원하는 때에 보내는 서버
   Future<void> addMath(WidgetTester tester, Future<void> Function(Completer<http.Response>) body) async {
     tester.view.physicalSize = const Size(800, 1600);
@@ -51,8 +58,7 @@ void main() {
       expect(find.textContaining('단어를 만드는 중'), findsOneWidget);
 
       reply.complete(json(201, {'category': {'id': 'c2', 'name': '수학', 'wordCount': 25}}));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      await nextSnack(tester);
       expect(find.textContaining('단어를 만드는 중'), findsNothing);
       expect(find.textContaining('카테고리가 추가되었습니다'), findsOneWidget);
     });
@@ -61,8 +67,7 @@ void main() {
   testWidgets('단어를 만들지 못하면 서버가 알려 준 이유를 보여 준다', (tester) async {
     await addMath(tester, (reply) async {
       reply.complete(json(422, {'message': '이 주제로 새 단어를 10개 이상 만들지 못했습니다.'}));
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
+      await nextSnack(tester);
       expect(find.textContaining('단어를 만드는 중'), findsNothing);
       expect(find.textContaining('새 단어를 10개 이상 만들지 못했습니다'), findsOneWidget);
     });
