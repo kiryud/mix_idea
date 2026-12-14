@@ -6,6 +6,8 @@ import org.springframework.data.repository.query.Param
 interface WordRepository : JpaRepository<WordEntity, String> {
 	fun findByTextKey(textKey: String): WordEntity?
 
+	fun findAllByTextKeyIn(textKeys: Collection<String>): List<WordEntity>
+
 	@Query("select w from WordEntity w, CategoryWordEntity cw where cw.wordId = w.id and cw.categoryId = :categoryId order by w.id")
 	fun findCategoryWords(
 		@Param("categoryId") categoryId: String,

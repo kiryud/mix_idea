@@ -41,7 +41,7 @@
 | 404 | 1102 / RESOURCE_NOT_FOUND | 카테고리·아이디어·글·공유 없음 또는 숨김 |
 | 422 | 1103 / DIRECTION_TOO_NARROW | 방향성에 맞는 후보 부족 |
 | 422 | 1104 / WORDS_INSUFFICIENT | 카테고리 단어 부족 |
-| 422 | 1105 / CATEGORY_MATCH_INSUFFICIENT | 사용자 카테고리 매칭 단어 10개 미만 |
+| 422 | 1105 / CATEGORY_MATCH_INSUFFICIENT | 새 카테고리에 넣을 새 단어를 10개 이상 만들지 못함 |
 | 422 | 1106 / UNSAFE_CONTENT | 부적절한 입력·출력 |
 | 429 | 1107 / RATE_LIMITED | 호출 제한. Retry-After 헤더 제공 |
 | 502 | 1108 / AI_RESPONSE_INVALID | AI JSON·필수 필드·허용 ID 검증 실패 |
@@ -141,9 +141,9 @@ birth는 현재 DTO에서 필수지만 서비스 저장에는 사용되지 않�
 ```
 
 words는 화면용 일부 미리보기이며 matchedWordCount가 전체 매칭 수다.
-matchSource는 `keyword | ai | mock | cache`다. 방향성 없는 추출은 `random`이다. 생성 가능 후보는 10개 이상이어야 한다. 이미 있는 카테고리면 canCreate:false와 기존 ID를 반환한다.
+matchSource는 `keyword | ai | mock | cache`다. 방향성 없는 추출은 `random`이다. 이미 있는 카테고리면 canCreate:false와 기존 ID를 반환한다.
 중복 이름이면 existingCategoryId를 채우고 해당 카테고리로 이동할 수 있다.
-연관 단어가 부족하면 422 CATEGORY_MATCH_INSUFFICIENT를 반환한다.
+미리보기는 AI를 부르지 않고 이름과 글자가 겹치는 기존 단어만 보여 준다. 0개여도 만들 수 있다.
 입력 멈춤 후 호출하도록 디바운스하고 오래된 preview 응답은 프론트에서 무시한다.
 
 ### POST /app/categories
@@ -162,6 +162,9 @@ matchSource는 `keyword | ai | mock | cache`다. 방향성 없는 추출은 `ran
 ```
 
 신규는 201, 정규화 이름이 기존에 있으면 200·created:false다.
+새로 만들 때는 AI가 주제에 맞는 단어를 만들고, DB에 없던 새 단어가 10개 이상일 때만 저장한다. 이름과 글자가 겹치는 기존 단어도 함께 연결한다.
+1~20자가 아닌 단어, 금지 문구, 중복, 이미 DB에 있는 단어는 세지 않으며 모자라면 한 번만 더 요청한다. 그래도 모자라면 422/1105, AI가 응답하지 못하면 1107~1110 오류를 반환한다. 실패하면 카테고리와 단어를 남기지 않는다.
+AI 요청은 한 번에 최대 15초라서 응답까지 최대 30초 걸릴 수 있다. Mock 모드에서는 정해진 단어 12개를 만든다.
 미리보기 후보를 서버에서 다시 검증하며, 클라이언트가 임의 단어 ID를 넣어 카테고리를 만들지는 않는다.
 
 ## 4. 단어 추출 — 구현됨

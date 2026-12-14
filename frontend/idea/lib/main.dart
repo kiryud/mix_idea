@@ -669,11 +669,11 @@ class _HomePageState extends State<HomePage> {
     _timers.clear();
   }
 
-  void _snack(String m) {
+  void _snack(String m, {Duration duration = const Duration(milliseconds: 1800)}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(m), duration: const Duration(milliseconds: 1800)));
+      ..showSnackBar(SnackBar(content: Text(m), duration: duration));
   }
 
   // 1. 단어 뽑기 (온라인 백엔드 draw 또는 오프라인 fallback)
@@ -1063,6 +1063,7 @@ class _HomePageState extends State<HomePage> {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) return;
                 Navigator.pop(ctx);
+                _snack('‘$name’에 맞는 단어를 만드는 중이에요. 30초까지 걸릴 수 있어요.', duration: const Duration(seconds: 40));
                 try {
                   final newCat = await _api.createCategory(name: name, guideType: guideType);
                   await _fetchCategories();

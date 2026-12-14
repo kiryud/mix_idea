@@ -118,13 +118,15 @@ class DomainApiTest : MySqlApiTestSupport() {
 		request("POST", "/app/user/refresh-token", mapOf("refreshToken" to refresh))
 	}
 
-	@Test fun `카테고리 미리보기는 저장하지 않으며 일치하는 단어가 부족하면 422를 반환한다`() {
+	@Test fun `카테고리 미리보기는 저장하지 않으며 관련 단어가 없어도 만들 수 있다고 알린다`() {
 		val (token, _) = member()
 		val before = categories.count()
 		val preview = request("POST", "/app/categories/preview", mapOf("name" to "캠핑 요리"), token)
 		assertTrue(preview["canCreate"].asBoolean())
 		assertEquals(before, categories.count())
-		request("POST", "/app/categories", mapOf("name" to "무의미한xyz"), token, 422)
+		val unrelated = request("POST", "/app/categories/preview", mapOf("name" to "무의미한xyz"), token)
+		assertTrue(unrelated["canCreate"].asBoolean())
+		assertEquals(0, unrelated["matchedWordCount"].asInt())
 		assertEquals(before, categories.count())
 	}
 
