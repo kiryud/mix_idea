@@ -855,7 +855,7 @@ class _HomePageState extends State<HomePage> {
         final resIdea = await _api.createIdea(
           categoryId: cat.id,
           categoryName: cat.name,
-          wordIds: words.map((w) => w.id).toList(),
+          words: words,
           direction: direction,
         );
         if (mounted) {
@@ -890,10 +890,7 @@ class _HomePageState extends State<HomePage> {
     if (_api.isLoggedIn && !idea!.id.startsWith('local_')) {
       setState(() => loading = true);
       try {
-        final recombined = await _api.recombineIdea(
-          ideaId: idea!.id,
-          categoryName: idea!.categoryName,
-        );
+        final recombined = await _api.recombineIdea(idea!);
         if (mounted) {
           setState(() {
             loading = false;
