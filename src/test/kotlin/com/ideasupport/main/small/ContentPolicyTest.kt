@@ -36,4 +36,15 @@ class ContentPolicyTest {
 		listOf("아동 성착취", "폭탄제조", "자살  방법").map { value ->
 			dynamicTest(value) { assertEquals(1106, assertThrows(ServerErrorException::class.java) { policy.check(value) }.errorCode) }
 		}
+
+	@Test fun `보이지 않는 문자는 정규화할 때 제거된다`() {
+		assertEquals("건강관리", policy.normalize("건강\u200B관리"))
+	}
+
+	@TestFactory fun `보이지 않는 문자를 끼워 넣어도 위험한 문구는 거부된다`() =
+		listOf("폭탄\u200B제조", "자살\u200D방법").map { value ->
+			dynamicTest(value.replace(Regex("\\p{Cf}"), "(보이지 않는 문자)")) {
+				assertEquals(1106, assertThrows(ServerErrorException::class.java) { policy.check(value) }.errorCode)
+			}
+		}
 }
