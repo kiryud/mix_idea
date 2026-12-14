@@ -17,8 +17,8 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _idCtrl = TextEditingController(text: 'student01');
-  final _pwCtrl = TextEditingController(text: 'DEMO_PASSWORD');
+  final _idCtrl = TextEditingController();
+  final _pwCtrl = TextEditingController();
   bool _loading = false;
   String? _errorMsg;
 
