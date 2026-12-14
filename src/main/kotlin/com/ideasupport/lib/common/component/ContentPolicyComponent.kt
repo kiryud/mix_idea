@@ -8,7 +8,12 @@ import com.ideasupport.lib.common.exception.ServerErrorException
 
 @Component
 class ContentPolicyComponent {
-	fun normalize(value: String): String = Normalizer.normalize(value, Normalizer.Form.NFKC).trim().replace(Regex("\\s+"), " ")
+	// 호환 문자를 통일하고 폭 없는 공백처럼 보이지 않는 문자를 지운 뒤 공백을 하나로 줄인다.
+	fun normalize(value: String): String =
+		Normalizer.normalize(value, Normalizer.Form.NFKC)
+			.replace(INVISIBLE_CHARACTERS, "")
+			.trim()
+			.replace(WHITESPACE_RUN, " ")
 
 	fun key(value: String): String = normalize(value).lowercase(Locale.ROOT).replace(" ", "")
 
@@ -30,5 +35,10 @@ class ContentPolicyComponent {
 
 	fun requireInput(condition: Boolean) {
 		if (!condition) throw ServerErrorException(INTERNAL_ERROR_CODE.INVALID_INPUT)
+	}
+
+	private companion object {
+		val INVISIBLE_CHARACTERS = Regex("\\p{Cf}")
+		val WHITESPACE_RUN = Regex("\\s+")
 	}
 }
