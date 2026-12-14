@@ -103,5 +103,27 @@ void main() {
     });
   });
 
+  testWidgets('단어 뽑기가 실패하면 예시 단어 대신 오류를 알리고 다시 뽑을 수 있다', (tester) async {
+    await home(tester, () async {
+      // given: 카테고리를 골랐고 뽑기 서버가 실패한다
+      await selectCategory(tester);
+      server.fails.add('/app/words/draw');
+
+      // when: 단어를 뽑는다
+      await tapAndFail(tester, '단어 뽑기');
+
+      // then: 오류를 알리고 단어는 나오지 않는다
+      expect(find.textContaining('단어를 뽑지 못했어요: 서버 고장'), findsOneWidget);
+      expect(find.text('아이디어 만들기'), findsNothing);
+
+      // when: 서버가 돌아온 뒤 다시 누른다
+      server.fails.clear();
+      await tap(tester, '단어 뽑기');
+
+      // then: 서버 단어가 나온다
+      expectWords(['1회1', '1회2', '1회3']);
+    });
+  });
+
 //INSERT
 }
