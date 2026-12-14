@@ -193,9 +193,10 @@ void main() {
     });
   });
 
-  for (final (action, button) in [('빼기', '가 내 뽑기에서 빼기'), ('삭제', '별빛우산 삭제')]) {
+  for (final (action, button) in [('빼기', '가 내 뽑기에서 빼기'), ('되살리기', '가 되살리기'), ('삭제', '별빛우산 삭제')]) {
     testWidgets('$action 응답을 기다리는 동안에도 추가 버튼과 다른 단어 버튼은 그대로 쓸 수 있다', (tester) async {
       server.words.add({'id': 'm1', 'text': '별빛우산'});
+      if (action == '되살리기') server.excluded.add('w1');
       await run(tester, () async {
         bool enabled(Finder f) => tester.widget<ButtonStyleButton>(f).onPressed != null;
         final addButton = find.widgetWithText(FilledButton, '추가');
