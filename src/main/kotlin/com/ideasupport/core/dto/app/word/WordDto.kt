@@ -3,6 +3,13 @@ import jakarta.validation.constraints.*
 
 data class WordOutDto(val id: String, val text: String)
 
+data class AddUserWordInDto(
+	@field:NotBlank val categoryId: String,
+	@field:NotBlank @field:Size(max = 100) val text: String,
+)
+
+data class GetUserWordsOutDto(val items: List<WordOutDto>)
+
 data class DrawWordsInDto(
 	@field:NotBlank val categoryId: String,
 	@field:Size(max = 2) val lockedWordIds: List<String> = emptyList(),

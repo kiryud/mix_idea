@@ -13,3 +13,5 @@ databaseChangeLog:
       file: db/v4/002-more-categories.sql
   - include:
       file: db/v5/001-saved-ideas.sql
+  - include:
+      file: db/v6/001-user-words.sql

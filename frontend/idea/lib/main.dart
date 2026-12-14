@@ -10,6 +10,7 @@ import 'services/storage_service.dart';
 import 'screens/login_screen.dart';
 import 'screens/feed_screen.dart';
 import 'screens/guide_dialog.dart';
+import 'screens/my_words_sheet.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1079,6 +1080,14 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _showMyWords() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => MyWordsSheet(category: selectedCategory!, inUse: {for (final w in words) w.id}),
+    );
+  }
+
   List<CategoryItem> get _sug {
     final q = _ctrl.text.trim();
     return q.isEmpty
@@ -1101,6 +1110,15 @@ class _HomePageState extends State<HomePage> {
               children: [
                 _catRow(p),
                 ..._suggestions(p),
+                if (selectedCategory != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      icon: const Icon(Icons.edit_note, size: 20),
+                      label: const Text('내 단어 추가'),
+                      onPressed: frozen ? null : _showMyWords,
+                    ),
+                  ),
                 const SizedBox(height: 10),
 
                 // 방향성 입력창 (선택)

@@ -24,7 +24,7 @@ class IdeaService(
 	fun create(input: CreateIdeaInDto): CreateIdeaOutDto {
 		val user = identity.current()
 		val selectedCategory = category.get(input.categoryId)
-		val words = word.validate(input.categoryId, input.wordIds, 3)
+		val words = word.validate(input.categoryId, input.wordIds, 3, user.idx!!)
 		val direction = policy.normalize(input.direction)
 		policy.requireInput(direction.length <= 200)
 		policy.check(direction)
