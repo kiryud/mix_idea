@@ -31,7 +31,7 @@ class GuideGenerationTest {
 		return component.generate(GuideType.SOFTWARE, "분야", "제목", "내용")
 	}
 
-	@TestFactory fun `non-food kinds produce their own guide`() =
+	@TestFactory fun `음식이 아닌 분야는 각자의 가이드를 만든다`() =
 		listOf(GuideType.SOFTWARE, GuideType.CONTEST, GuideType.GENERAL).map { type ->
 			dynamicTest(type.value) {
 				whenever(ai.generateGuide("분야", "제목", "내용", type.value)).thenReturn(valid.copy(kind = type.value))
@@ -39,7 +39,7 @@ class GuideGenerationTest {
 			}
 		}
 
-	@Test fun `food uses the cooking adapter`() {
+	@Test fun `음식은 요리 어댑터를 사용한다`() {
 		whenever(
 			ai.generateRecipe("음식", "제목", "내용"),
 		).thenReturn(GeneratedRecipeDto("food", true, "요약", emptyList(), listOf(RecipeStepOutDto(1, "조리", "조리합니다"))))
@@ -47,11 +47,11 @@ class GuideGenerationTest {
 		verify(ai, never()).generateGuide(any(), any(), any(), any())
 	}
 
-	@Test fun `infeasible guides require empty arrays`() {
+	@Test fun `불가능한 가이드는 빈 배열을 요구한다`() {
 		assertFalse(generate(valid.copy(feasible = false, requirements = emptyList(), steps = emptyList())).feasible)
 	}
 
-	@TestFactory fun `invalid or mismatched provider content is rejected`() =
+	@TestFactory fun `잘못되었거나 맞지 않는 제공자 내용은 거부된다`() =
 		listOf(
 			"wrong type" to valid.copy(kind = "food"), "blank summary" to valid.copy(summary = ""), "long summary" to valid.copy(summary = "가".repeat(2001)),
 			"many requirements" to valid.copy(requirements = List(41) { valid.requirements.first() }),
@@ -66,11 +66,11 @@ class GuideGenerationTest {
 			dynamicTest(name) { assertEquals(1108, assertThrows(ServerErrorException::class.java) { generate(value) }.errorCode) }
 		}
 
-	@Test fun `unsafe guidance is rejected`() {
+	@Test fun `위험한 안내는 거부된다`() {
 		assertEquals(1106, assertThrows(ServerErrorException::class.java) { generate(valid.copy(summary = "폭탄 제조")) }.errorCode)
 	}
 
-	@Test fun `unsupported types cannot become an implicit cooking guide`() {
+	@Test fun `지원하지 않는 유형이 암묵적으로 요리 가이드가 될 수 없다`() {
 		assertThrows(ServerErrorException::class.java) { GuideType.from("plan") }
 	}
 }
