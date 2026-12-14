@@ -39,6 +39,9 @@ class ApiService {
   bool _initialized = false;
   Completer<void>? _refreshCompleter;
 
+  /// 토큰을 갱신하지 못해 로그아웃됐을 때 화면에 알린다.
+  void Function()? onSessionExpired;
+
   UserSession? get session => _session;
   bool get isLoggedIn => _session != null && _session!.accessToken.isNotEmpty;
   String get baseUrl => _baseUrl;
@@ -165,6 +168,7 @@ class ApiService {
             auth: auth,
             retry: false);
       }
+      throw ApiException(statusCode: 401, message: '로그인이 만료되었어요. 다시 로그인해 주세요.');
     }
 
     dynamic responseData;
@@ -233,6 +237,7 @@ class ApiService {
     _refreshCompleter!.complete();
     _refreshCompleter = null;
     await logout();
+    onSessionExpired?.call();
     return false;
   }
 

@@ -352,7 +352,7 @@ class PostItem {
     DateTime created;
     try {
       created = json['createdAt'] != null
-          ? DateTime.parse(json['createdAt'] as String)
+          ? DateTime.parse(json['createdAt'] as String).toLocal() // 서버는 UTC로 준다
           : DateTime.now();
     } catch (_) {
       created = DateTime.now();

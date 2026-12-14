@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../models/models.dart';
+import '../main.dart' show AppDrawer, Dest, buildBar;
 import '../services/api_service.dart';
 
 class FeedScreen extends StatefulWidget {
@@ -23,6 +24,7 @@ class _FeedScreenState extends State<FeedScreen> {
   }
 
   Future<void> _loadPosts() async {
+    if (!_api.isLoggedIn) return; // 비로그인은 서버를 부르지 않고 안내만 보여 준다
     setState(() {
       _loading = true;
       _error = null;
@@ -72,16 +74,22 @@ class _FeedScreenState extends State<FeedScreen> {
     final isDark = theme.brightness == Brightness.dark;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('아이디어 피드'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loading ? null : _loadPosts,
-          ),
-        ],
-      ),
-      body: Column(
+      appBar: buildBar(context, '아이디어 피드', () => Navigator.maybePop(context), actions: [
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: '새로고침',
+          onPressed: _loading || !_api.isLoggedIn ? null : _loadPosts,
+        ),
+      ]),
+      endDrawer: const AppDrawer(Dest.feed),
+      body: !_api.isLoggedIn
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('피드는 로그인하면 볼 수 있어요.\n메뉴의 ‘로그인하러 가기’를 눌러 주세요.', textAlign: TextAlign.center),
+              ),
+            )
+          : Column(
         children: [
           // 정렬 선택
           Padding(

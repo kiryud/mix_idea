@@ -1,7 +1,6 @@
 // 유즈케이스 검증: 사용자가 밟는 단계마다 구성요소가 기대대로 반응하는지 확인한다.
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
