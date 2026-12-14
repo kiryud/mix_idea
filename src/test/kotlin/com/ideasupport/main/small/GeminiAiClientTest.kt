@@ -223,4 +223,17 @@ class GeminiAiClientTest {
 		assertTrue(messages[1].contains("attempt=2/2") && messages[1].contains("retry=false"))
 		assertFalse(messages.any { it.contains("test-only-key") || it.contains("AIza") })
 	}
+
+	@Test fun `주제에 맞는 새 단어 목록을 해석하고 피할 단어를 함께 보낸다`() {
+		respond(body = envelope("""{"words":["함수","미분"]}"""))
+		assertEquals(listOf("함수", "미분"), client().generateWords("수학", listOf("계산")))
+	}
+
+	@TestFactory fun `단어 목록 형식이 잘못되면 AI 응답 오류로 처리한다`() =
+		listOf("""{"words":"함수"}""", """{"words":[1]}""", """{}""", "not-json").map { text ->
+			dynamicTest(text) {
+				respond(body = envelope(text))
+				assertEquals(1108, assertThrows(ServerErrorException::class.java) { client().generateWords("수학", emptyList()) }.errorCode)
+			}
+		}
 }

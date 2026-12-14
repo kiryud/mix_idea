@@ -91,6 +91,7 @@ abstract class MySqlApiTestSupport {
 		listOf("user_words", "saved_ideas", "reactions", "posts", "recipes", "idea_words", "ideas").forEach { jdbc.update("DELETE FROM $it") }
 		jdbc.update("DELETE cw FROM category_words cw JOIN categories c ON c.id=cw.category_id WHERE c.kind <> 'default'")
 		jdbc.update("DELETE FROM categories WHERE kind <> 'default'")
+		jdbc.update("DELETE w FROM words w LEFT JOIN category_words cw ON cw.word_id=w.id WHERE cw.id IS NULL")
 		jdbc.update("DELETE FROM users")
 	}
 }
