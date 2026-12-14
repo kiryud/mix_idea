@@ -890,6 +890,8 @@ class _HomePageState extends State<HomePage> {
         }
       } catch (e) {
         _snack('재조합 실패: $e');
+        if (mounted) setState(() => loading = false);
+        return;
       }
     }
     _generate();
