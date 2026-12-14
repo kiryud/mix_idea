@@ -23,7 +23,7 @@ class WordService(
 		words.validate(input.categoryId, input.previousWordIds, userIdx = user.idx!!)
 		val direction = policy.normalize(input.direction)
 		policy.requireInput(direction.length <= 200)
-		val pool = words.forUser(input.categoryId, user.idx!!)
+		val pool = words.drawable(input.categoryId, user.idx!!)
 		val selected = if (direction.isBlank()) WordMatchResult(pool, "random") else match.match(direction, pool, 3 - locked.size, user.idx!!)
 		if (direction.isNotBlank() && selected.words.count {
 					candidate ->

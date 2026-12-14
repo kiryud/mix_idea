@@ -10,6 +10,15 @@ data class AddUserWordInDto(
 
 data class GetUserWordsOutDto(val items: List<WordOutDto>)
 
+data class CategoryWordOutDto(val id: String, val text: String, val excluded: Boolean)
+
+data class GetCategoryWordsOutDto(val items: List<CategoryWordOutDto>)
+
+data class ExcludeWordInDto(
+	@field:NotBlank val categoryId: String,
+	val excluded: Boolean,
+)
+
 data class DrawWordsInDto(
 	@field:NotBlank val categoryId: String,
 	@field:Size(max = 2) val lockedWordIds: List<String> = emptyList(),

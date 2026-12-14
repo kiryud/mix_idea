@@ -15,6 +15,9 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// 카테고리의 공용 단어와 내 뽑기에서 뺐는지.
+typedef CategoryWord = ({String id, String text, bool excluded});
+
 class ApiService {
   static final ApiService _instance = ApiService._internal();
   factory ApiService() => _instance;
@@ -476,4 +479,19 @@ class ApiService {
 
   Future<void> deleteMyWord(String wordId) =>
       _request('/app/user-words/${Uri.encodeComponent(wordId)}', method: 'DELETE');
+
+  // 15. 카테고리의 공용 단어를 내 뽑기에서만 빼고 되살리기
+  Future<List<CategoryWord>> getCategoryWords(String categoryId) async {
+    final res = await _request('/app/category-words', queryParams: {'categoryId': categoryId});
+    return [
+      for (final w in res['items'] as List<dynamic>? ?? [])
+        (id: w['id'] as String, text: w['text'] as String, excluded: w['excluded'] as bool? ?? false),
+    ];
+  }
+
+  Future<void> setWordExcluded(String categoryId, String wordId, bool excluded) => _request(
+        '/app/category-words/${Uri.encodeComponent(wordId)}/excluded',
+        method: 'PUT',
+        body: {'categoryId': categoryId, 'excluded': excluded},
+      );
 }

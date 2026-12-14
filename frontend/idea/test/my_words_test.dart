@@ -11,7 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 내 단어 API를 흉내 내는 서버. 추가·삭제한 단어를 기억한다.
 class FakeServer {
   final words = <Map<String, String>>[];
+  final excluded = <String>{};
   bool listFails = false;
+  bool excludeFails = false;
 
   Future<http.Response> handle(http.Request req) async {
     http.Response json(int status, Object body) =>
@@ -32,6 +34,21 @@ class FakeServer {
       final word = {'id': 'm${words.length + 1}', 'text': body['text'] as String};
       words.add(word);
       return json(201, word);
+    }
+    if (path == '/app/category-words') {
+      if (listFails) return json(500, {'message': '서버 오류'});
+      return json(200, {
+        'items': [
+          for (final (id, text) in [('w1', '가'), ('w2', '나')]) {'id': id, 'text': text, 'excluded': excluded.contains(id)},
+        ],
+      });
+    }
+    if (path.startsWith('/app/category-words/') && req.method == 'PUT') {
+      if (excludeFails) return json(422, {'message': '더 뺄 수 없습니다.'});
+      final body = jsonDecode(req.body) as Map<String, dynamic>;
+      final id = path.split('/')[3];
+      body['excluded'] as bool ? excluded.add(id) : excluded.remove(id);
+      return http.Response('', 204);
     }
     return switch (path) {
       '/app/user/login' => json(200, {'accessToken': 'a', 'refreshToken': 'r'}),
@@ -125,6 +142,20 @@ void main() {
     });
   });
 
+  testWidgets('목록을 불러오지 못해도 입력칸이 보이고 단어를 추가할 수 있다', (tester) async {
+    server.listFails = true;
+    await run(tester, () async {
+      await open(tester);
+      expect(find.widgetWithText(TextField, '추가할 단어'), findsOneWidget);
+
+      server.listFails = false;
+      await add(tester, '별빛우산');
+      expect(server.words.single['text'], '별빛우산');
+      expect(find.widgetWithText(ListTile, '별빛우산'), findsOneWidget);
+      expect(find.textContaining('불러오지 못했어요'), findsNothing);
+    });
+  });
+
   testWidgets('지금 뽑혀 있는 내 단어는 지울 수 없다', (tester) async {
     server.words.add({'id': 'm1', 'text': '별빛우산'});
     await run(tester, () async {
@@ -135,6 +166,34 @@ void main() {
       await tester.tap(find.byTooltip('별빛우산 삭제'));
       await tester.pumpAndSettle();
       expect(server.words.length, 1);
+    });
+  });
+
+  testWidgets('카테고리 단어를 내 뽑기에서 빼고 되살릴 수 있다', (tester) async {
+    await run(tester, () async {
+      await open(tester);
+      expect(find.text('이 카테고리 단어 2개'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('가 내 뽑기에서 빼기'));
+      await tester.pumpAndSettle();
+      expect(server.excluded, {'w1'});
+      expect(find.text('이 카테고리 단어 2개 · 뺀 단어 1개'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('가 되살리기'));
+      await tester.pumpAndSettle();
+      expect(server.excluded, isEmpty);
+      expect(find.byTooltip('가 내 뽑기에서 빼기'), findsOneWidget);
+    });
+  });
+
+  testWidgets('뺄 수 없으면 이유를 보여 주고 목록은 그대로 둔다', (tester) async {
+    server.excludeFails = true;
+    await run(tester, () async {
+      await open(tester);
+      await tester.tap(find.byTooltip('가 내 뽑기에서 빼기'));
+      await tester.pumpAndSettle();
+      expect(find.text('더 뺄 수 없습니다.'), findsOneWidget);
+      expect(find.byTooltip('가 내 뽑기에서 빼기'), findsOneWidget);
     });
   });
 

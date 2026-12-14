@@ -32,4 +32,10 @@ interface AiClient {
 		input: String,
 		candidates: List<WordOutDto>,
 	): List<String>
+
+	/** 주제에 맞는 새 단어를 만든다. avoid에 있는 단어는 피한다. */
+	fun generateWords(
+		topic: String,
+		avoid: List<String>,
+	): List<String>
 }

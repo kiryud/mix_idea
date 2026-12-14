@@ -15,3 +15,5 @@ databaseChangeLog:
       file: db/v5/001-saved-ideas.sql
   - include:
       file: db/v6/001-user-words.sql
+  - include:
+      file: db/v7/001-excluded-words.sql

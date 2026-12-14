@@ -18,11 +18,22 @@ class WordComponent(private val words: WordRepository, private val policy: Conte
 		userIdx: Long,
 	): List<WordEntity> = words.findUserWords(userIdx, categoryId)
 
-	/** 이 회원이 뽑을 수 있는 단어: 카테고리의 기본 단어와 본인이 추가한 단어. */
+	/** 이 회원이 쓸 수 있는 단어: 카테고리의 기본 단어와 본인이 추가한 단어. */
 	fun forUser(
 		categoryId: String,
 		userIdx: Long,
 	): List<WordEntity> = inCategory(categoryId) + ofUser(categoryId, userIdx)
+
+	fun excludedIds(
+		categoryId: String,
+		userIdx: Long,
+	): Set<String> = words.findExcludedIds(userIdx, categoryId).toSet()
+
+	/** 새로 뽑을 후보. 내 뽑기에서 뺀 단어는 빠지지만, 이미 화면에 있는 단어를 확인할 때는 forUser를 쓴다. */
+	fun drawable(
+		categoryId: String,
+		userIdx: Long,
+	): List<WordEntity> = excludedIds(categoryId, userIdx).let { excluded -> forUser(categoryId, userIdx).filter { it.id !in excluded } }
 
 	fun validate(
 		categoryId: String,

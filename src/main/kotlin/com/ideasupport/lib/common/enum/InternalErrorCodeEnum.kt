@@ -25,7 +25,7 @@ enum class INTERNAL_ERROR_CODE(val code: Int, val message: String, val httpStatu
 	RESOURCE_NOT_FOUND(1102, "요청한 데이터를 찾을 수 없습니다.", HttpStatus.NOT_FOUND, ErrorStatus.WARN),
 	DIRECTION_TOO_NARROW(1103, "연관 단어가 부족합니다. 방향을 넓혀 주세요.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	WORDS_INSUFFICIENT(1104, "카테고리의 단어가 부족합니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
-	CATEGORY_MATCH_INSUFFICIENT(1105, "카테고리에 맞는 단어가 10개 미만입니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
+	CATEGORY_MATCH_INSUFFICIENT(1105, "이 주제로 새 단어를 10개 이상 만들지 못했습니다. 이름을 바꾸거나 다시 시도해 주세요.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	UNSAFE_CONTENT(1106, "허용되지 않는 내용입니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	RATE_LIMITED(1107, "요청이 많습니다. 잠시 후 다시 시도해 주세요.", HttpStatus.TOO_MANY_REQUESTS, ErrorStatus.WARN),
 	AI_RESPONSE_INVALID(1108, "AI 결과 형식이 올바르지 않습니다.", HttpStatus.BAD_GATEWAY, ErrorStatus.WARN),
@@ -33,6 +33,7 @@ enum class INTERNAL_ERROR_CODE(val code: Int, val message: String, val httpStatu
 	AI_TIMEOUT(1110, "AI 응답 시간이 초과되었습니다.", HttpStatus.GATEWAY_TIMEOUT, ErrorStatus.WARN),
 	RECIPE_NOT_SUPPORTED(1111, "만드는 법은 음식 개발 카테고리에서만 제공합니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	WORD_ALREADY_EXISTS(1112, "이 카테고리에 이미 있는 단어입니다.", HttpStatus.CONFLICT, ErrorStatus.WARN),
+	WORDS_MINIMUM(1113, "뽑을 단어가 3개는 남아 있어야 해서 더 뺄 수 없습니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 
 	// Database
 	NOT_FOUND_REPO(9996, "존재하지 않는 Repository", HttpStatus.NOT_FOUND, ErrorStatus.WARN),

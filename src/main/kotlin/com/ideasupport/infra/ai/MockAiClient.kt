@@ -98,4 +98,12 @@ class MockAiClient : AiClient {
 		input: String,
 		candidates: List<WordOutDto>,
 	): List<String> = emptyList()
+
+	override fun generateWords(
+		topic: String,
+		avoid: List<String>,
+	): List<String> {
+		val suffixes = listOf("기초", "도구", "놀이", "여행", "기록", "선물", "친구", "계절", "모임", "비밀", "축제", "미래")
+		return suffixes.map { "${topic.take(16).trim()} $it" }
+	}
 }
