@@ -25,7 +25,7 @@ enum class INTERNAL_ERROR_CODE(val code: Int, val message: String, val httpStatu
 	RESOURCE_NOT_FOUND(1102, "요청한 데이터를 찾을 수 없습니다.", HttpStatus.NOT_FOUND, ErrorStatus.WARN),
 	DIRECTION_TOO_NARROW(1103, "연관 단어가 부족합니다. 방향을 넓혀 주세요.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	WORDS_INSUFFICIENT(1104, "카테고리의 단어가 부족합니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
-	CATEGORY_MATCH_INSUFFICIENT(1105, "카테고리에 맞는 단어가 10개 미만입니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
+	CATEGORY_MATCH_INSUFFICIENT(1105, "이 주제로 새 단어를 10개 이상 만들지 못했습니다. 이름을 바꾸거나 다시 시도해 주세요.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	UNSAFE_CONTENT(1106, "허용되지 않는 내용입니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	RATE_LIMITED(1107, "요청이 많습니다. 잠시 후 다시 시도해 주세요.", HttpStatus.TOO_MANY_REQUESTS, ErrorStatus.WARN),
 	AI_RESPONSE_INVALID(1108, "AI 결과 형식이 올바르지 않습니다.", HttpStatus.BAD_GATEWAY, ErrorStatus.WARN),
