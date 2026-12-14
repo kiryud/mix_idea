@@ -353,6 +353,12 @@ class ApiService {
         .toList();
   }
 
+  IdeaItem _ideaFrom(dynamic res, String categoryName, List<WordItem> drawn) => IdeaItem.fromJson(
+        res['idea'] as Map<String, dynamic>? ?? res,
+        categoryName: categoryName,
+        drawn: drawn,
+      );
+
   // 6. 아이디어 생성
   Future<IdeaItem> createIdea({
     required String categoryId,
@@ -370,8 +376,7 @@ class ApiService {
         'direction': direction,
       },
     );
-    final ideaData = res['idea'] as Map<String, dynamic>? ?? res;
-    return IdeaItem.fromJson(ideaData, categoryName: categoryName, drawn: words);
+    return _ideaFrom(res, categoryName, words);
   }
 
   // 7. 아이디어 재조합 (다시 만들기)
@@ -381,8 +386,7 @@ class ApiService {
       method: 'POST',
       auth: true,
     );
-    final ideaData = res['idea'] as Map<String, dynamic>? ?? res;
-    return IdeaItem.fromJson(ideaData, categoryName: original.categoryName, drawn: original.words);
+    return _ideaFrom(res, original.categoryName, original.words);
   }
 
   // 8. 분야별 후속 가이드 조회/생성
