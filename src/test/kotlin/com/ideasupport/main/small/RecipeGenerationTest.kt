@@ -21,19 +21,19 @@ class RecipeGenerationTest {
 		return RecipeGenerationComponent(ai, ContentPolicyComponent()).generate("분야", "제목", "내용")
 	}
 
-	@Test fun `valid food recipe is returned`() {
+	@Test fun `올바른 음식 레시피는 그대로 반환된다`() {
 		assertEquals(valid, generate(valid))
 	}
 
-	@Test fun `non-food execution plan is rejected as invalid provider output`() {
+	@Test fun `음식이 아닌 실행 계획은 잘못된 제공자 출력으로 거부된다`() {
 		assertEquals(1108, assertThrows(ServerErrorException::class.java) { generate(valid.copy(kind = "plan")) }.errorCode)
 	}
 
-	@Test fun `infeasible result requires explanation and empty arrays`() {
+	@Test fun `불가능 결과는 이유 설명과 빈 배열을 요구한다`() {
 		assertFalse(generate(valid.copy(feasible = false, ingredients = emptyList(), steps = emptyList())).feasible)
 	}
 
-	@TestFactory fun `malformed provider output is rejected`() =
+	@TestFactory fun `형식이 깨진 제공자 출력은 거부된다`() =
 		listOf(
 			"unknown kind" to valid.copy(kind = "other"),
 			"blank summary" to valid.copy(summary = " "),
@@ -53,7 +53,7 @@ class RecipeGenerationTest {
 			dynamicTest(name) { assertEquals(1108, assertThrows(ServerErrorException::class.java) { generate(result) }.errorCode) }
 		}
 
-	@TestFactory fun `all provider text fields apply the content policy`() =
+	@TestFactory fun `제공자의 모든 문자열 필드에 콘텐츠 정책이 적용된다`() =
 		listOf(
 			"summary" to valid.copy(summary = "폭탄 제조"),
 			"ingredient name" to valid.copy(ingredients = listOf(IngredientOutDto("폭탄 제조", "1개"))),

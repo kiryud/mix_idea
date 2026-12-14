@@ -2,6 +2,7 @@ package com.ideasupport.main.large.app.idea
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options
 
 class SavedIdeaApiTest : MySqlApiTestSupport() {
@@ -12,7 +13,7 @@ class SavedIdeaApiTest : MySqlApiTestSupport() {
 		offset: Int = 0,
 	) = request("POST", "/app/ideas", input(offset), token, 201)["idea"]["id"].asText()
 
-	@Test fun `saved idea is stored in the database and listed for its owner only`() {
+	@Test fun `가입하고 로그인한 회원이 저장한 아이디어는 DB에 남고 본인 목록에만 나온다`() {
 		val (owner, _) = member()
 		val (other, _) = member()
 		val id = idea(owner)
@@ -29,7 +30,7 @@ class SavedIdeaApiTest : MySqlApiTestSupport() {
 		assertTrue(request("GET", path, token = other)["items"].isEmpty)
 	}
 
-	@Test fun `latest saved idea comes first with its guide and hidden ideas are excluded`() {
+	@Test fun `최근에 저장한 아이디어가 가이드와 함께 먼저 나오고 숨긴 아이디어는 빠진다`() {
 		val (token, _) = member()
 		val first = idea(token)
 		val second = idea(token, 3)
@@ -42,7 +43,7 @@ class SavedIdeaApiTest : MySqlApiTestSupport() {
 		assertEquals(listOf(first), request("GET", path, token = token)["items"].map { it["idea"]["id"].asText() })
 	}
 
-	@Test fun `delete removes only my record and keeps the idea`() {
+	@Test fun `삭제하면 내 기록만 지워지고 다른 회원의 기록과 아이디어는 남는다`() {
 		val (owner, _) = member()
 		val (other, _) = member()
 		val id = idea(owner)
@@ -53,12 +54,20 @@ class SavedIdeaApiTest : MySqlApiTestSupport() {
 		request("GET", "/app/ideas/$id", token = owner)
 	}
 
-	@Test fun `invalid input is rejected and web clients may delete`() {
+	@Test fun `잘못된 저장 요청은 거부되고 웹에서도 삭제를 요청할 수 있다`() {
 		val (token, _) = member()
 		request("POST", path, mapOf("ideaId" to "missing"), token, 404)
 		request("POST", path, mapOf("ideaId" to ""), token, 400)
 		request("POST", path, mapOf("ideaId" to idea(token), "tiers" to listOf("rare", "epic", "unknown")), token, 400)
 		val preflight = options("$path/x").header("Origin", "http://localhost:3000").header("Access-Control-Request-Method", "DELETE")
 		assertEquals(200, mvc.perform(preflight).andReturn().response.status)
+	}
+
+	@Test fun `DB는 같은 회원이 같은 아이디어를 두 번 저장하지 못하게 막는다`() {
+		val (token, _) = member()
+		request("POST", path, mapOf("ideaId" to idea(token)), token, 201)
+		assertThrows(DataIntegrityViolationException::class.java) {
+			jdbc.update("INSERT INTO saved_ideas (id,user_idx,idea_id,created_at) SELECT UUID(),user_idx,idea_id,created_at FROM saved_ideas")
+		}
 	}
 }
