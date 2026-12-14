@@ -157,12 +157,16 @@ class IdeaItem {
     this.shareUrl,
   });
 
-  factory IdeaItem.fromJson(Map<String, dynamic> json, {String? categoryName}) {
+  /// 서버는 단어 등급을 모른다. [drawn]을 주면 뽑을 때 정한 등급을 단어 id로 찾아 그대로 쓴다.
+  factory IdeaItem.fromJson(Map<String, dynamic> json, {String? categoryName, List<WordItem> drawn = const []}) {
+    final tiers = {for (final w in drawn) w.id: w.tier};
     final rawWords = json['words'] as List<dynamic>? ?? [];
     final wordList = <WordItem>[];
     for (final w in rawWords) {
       if (w is Map<String, dynamic>) {
-        wordList.add(WordItem.fromJson(w));
+        final word = WordItem.fromJson(w);
+        word.tier = tiers[word.id] ?? word.tier;
+        wordList.add(word);
       } else if (w is String) {
         wordList.add(WordItem(id: '', text: w, tier: Tier.rare));
       }
