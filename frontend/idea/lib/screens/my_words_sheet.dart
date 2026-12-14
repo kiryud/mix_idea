@@ -19,6 +19,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
   final _api = ApiService();
   final _ctrl = TextEditingController();
   List<WordItem>? _words;
+  List<CategoryWord> _categoryWords = const [];
   String? _loadError;
   String? _error;
   bool _busy = false;
@@ -42,8 +43,10 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
     try {
       final words = await _api.getMyWords(widget.category.id);
       if (mounted) setState(() => _words = words);
+      final categoryWords = await _api.getCategoryWords(widget.category.id);
+      if (mounted) setState(() => _categoryWords = categoryWords);
     } catch (e) {
-      if (mounted) setState(() => _loadError = '내 단어를 불러오지 못했어요\n$e');
+      if (mounted) setState(() => _loadError = '단어 목록을 불러오지 못했어요. 추가는 할 수 있어요.\n$e');
     }
   }
 
@@ -66,14 +69,21 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
     if (text.isEmpty) return;
     await _run(() async {
       final word = await _api.addMyWord(widget.category.id, text);
-      _words = [..._words!, word];
       if (mounted) _ctrl.clear();
+      _words == null ? await _load() : _words = [..._words!, word];
     });
   }
 
   Future<void> _delete(WordItem word) => _run(() async {
         await _api.deleteMyWord(word.id);
         _words = _words!.where((w) => w.id != word.id).toList();
+      });
+
+  Future<void> _toggle(CategoryWord word) => _run(() async {
+        await _api.setWordExcluded(widget.category.id, word.id, !word.excluded);
+        _categoryWords = [
+          for (final w in _categoryWords) w.id == word.id ? (id: w.id, text: w.text, excluded: !w.excluded) : w,
+        ];
       });
 
   Widget _message(String text) => Padding(
@@ -84,13 +94,8 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
   List<Widget> _content() {
     if (!_api.isLoggedIn) return [_message('로그인하면 나만 쓰는 단어를 추가할 수 있어요')];
     if (!_fromServer) return [_message('서버에서 카테고리를 불러오지 못해 지금은 추가할 수 없어요')];
-    if (_loadError != null) {
-      return [_message(_loadError!), TextButton(onPressed: _load, child: const Text('다시 시도'))];
-    }
-    final words = _words;
-    if (words == null) {
-      return const [Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()))];
-    }
+    final words = _words ?? const <WordItem>[];
+    final excludedCount = _categoryWords.where((w) => w.excluded).length;
     return [
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -114,7 +119,15 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
           ),
         ],
       ),
-      if (words.isEmpty) _message('아직 추가한 단어가 없어요'),
+      if (_loadError != null)
+        Row(children: [
+          Expanded(child: Text(_loadError!, style: const TextStyle(fontSize: 12))),
+          TextButton(onPressed: _load, child: const Text('다시 시도')),
+        ])
+      else if (_words == null)
+        const LinearProgressIndicator()
+      else if (words.isEmpty)
+        _message('아직 추가한 단어가 없어요'),
       Flexible(
         child: ListView(
           shrinkWrap: true,
@@ -130,6 +143,30 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
                   onPressed: _busy || widget.inUse.contains(w.id) ? null : () => _delete(w),
                 ),
               ),
+            if (_categoryWords.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 16, bottom: 4),
+                child: Text(
+                  '이 카테고리 단어 ${_categoryWords.length}개${excludedCount > 0 ? ' · 뺀 단어 $excludedCount개' : ''}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            for (final w in _categoryWords)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  w.text,
+                  style: w.excluded ? const TextStyle(color: Colors.grey, decoration: TextDecoration.lineThrough) : null,
+                ),
+                trailing: Tooltip(
+                  message: w.excluded ? '${w.text} 되살리기' : '${w.text} 내 뽑기에서 빼기',
+                  child: TextButton(
+                    onPressed: _busy ? null : () => _toggle(w),
+                    child: Text(w.excluded ? '되살리기' : '빼기'),
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -138,7 +175,8 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-        child: Padding(
+        child: Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.85),
           padding: EdgeInsets.fromLTRB(20, 20, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -146,7 +184,7 @@ class _MyWordsSheetState extends State<MyWordsSheet> {
             children: [
               Text('‘${widget.category.name}’ 내 단어', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 4),
-              const Text('내가 추가한 단어는 내 뽑기에만 나와요', style: TextStyle(fontSize: 13)),
+              const Text('추가하거나 뺀 단어는 내 뽑기에만 적용돼요', style: TextStyle(fontSize: 13)),
               const SizedBox(height: 16),
               ..._content(),
             ],

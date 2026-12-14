@@ -33,6 +33,7 @@ enum class INTERNAL_ERROR_CODE(val code: Int, val message: String, val httpStatu
 	AI_TIMEOUT(1110, "AI 응답 시간이 초과되었습니다.", HttpStatus.GATEWAY_TIMEOUT, ErrorStatus.WARN),
 	RECIPE_NOT_SUPPORTED(1111, "만드는 법은 음식 개발 카테고리에서만 제공합니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 	WORD_ALREADY_EXISTS(1112, "이 카테고리에 이미 있는 단어입니다.", HttpStatus.CONFLICT, ErrorStatus.WARN),
+	WORDS_MINIMUM(1113, "뽑을 단어가 3개는 남아 있어야 해서 더 뺄 수 없습니다.", HttpStatus.UNPROCESSABLE_ENTITY, ErrorStatus.WARN),
 
 	// Database
 	NOT_FOUND_REPO(9996, "존재하지 않는 Repository", HttpStatus.NOT_FOUND, ErrorStatus.WARN),
