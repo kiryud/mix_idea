@@ -1,4 +1,3 @@
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,22 +7,22 @@ import 'package:idea/main.dart';
 import 'package:idea/services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/json_reply.dart';
+
 void main() {
   var fail = true;
 
   Future<http.Response> server(http.Request req) async {
-    http.Response json(int status, Object body) =>
-        http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
     Map<String, Object> idea(String id, String name) =>
         {'idea': {'id': id, 'title': '$name 아이디어', 'content': '$name 내용', 'words': [], 'source': 'gemini'}};
     return switch (req.url.path) {
-      '/app/user/login' => json(200, {'accessToken': 'a', 'refreshToken': 'r'}),
-      '/app/categories' => json(200, {'items': [{'id': 'c1', 'name': '서버분야', 'wordCount': 100}]}),
-      '/app/words/draw' => json(200, {'words': [for (final w in ['가', '나', '다']) {'id': w, 'text': w, 'locked': false}]}),
-      '/app/ideas' => json(201, idea('first', '처음')),
+      '/app/user/login' => jsonReply(200, {'accessToken': 'a', 'refreshToken': 'r'}),
+      '/app/categories' => jsonReply(200, {'items': [{'id': 'c1', 'name': '서버분야', 'wordCount': 100}]}),
+      '/app/words/draw' => jsonReply(200, {'words': [for (final w in ['가', '나', '다']) {'id': w, 'text': w, 'locked': false}]}),
+      '/app/ideas' => jsonReply(201, idea('first', '처음')),
       '/app/ideas/first/recombine' =>
-        fail ? json(502, {'message': 'AI 응답 오류'}) : json(201, idea('second', '새로운')),
-      _ => json(404, {'message': '없음'}),
+        fail ? jsonReply(502, {'message': 'AI 응답 오류'}) : jsonReply(201, idea('second', '새로운')),
+      _ => jsonReply(404, {'message': '없음'}),
     };
   }
 

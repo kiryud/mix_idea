@@ -9,6 +9,8 @@ import 'package:idea/main.dart';
 import 'package:idea/services/api_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/json_reply.dart';
+
 /// 내 단어 API를 흉내 내는 서버. 추가·삭제한 단어를 기억한다.
 class FakeServer {
   final words = <Map<String, String>>[];
@@ -20,8 +22,6 @@ class FakeServer {
   Completer<void>? hold;
 
   Future<http.Response> handle(http.Request req) async {
-    http.Response json(int status, Object body) =>
-        http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
     final path = req.url.path;
     if (path.startsWith('/app/user-words/') && req.method == 'DELETE') {
       await hold?.future;
@@ -29,20 +29,20 @@ class FakeServer {
       return http.Response('', 204);
     }
     if (path == '/app/user-words' && req.method == 'GET') {
-      if (listFails) return json(500, {'message': '서버 오류'});
-      return json(200, {'items': req.url.queryParameters['categoryId'] == 'c1' ? words : []});
+      if (listFails) return jsonReply(500, {'message': '서버 오류'});
+      return jsonReply(200, {'items': req.url.queryParameters['categoryId'] == 'c1' ? words : []});
     }
     if (path == '/app/user-words') {
       final body = jsonDecode(req.body) as Map<String, dynamic>;
-      if (body['categoryId'] != 'c1') return json(404, {'message': '없음'});
-      if (words.any((w) => w['text'] == body['text'])) return json(409, {'message': '이 카테고리에 이미 있는 단어입니다.'});
+      if (body['categoryId'] != 'c1') return jsonReply(404, {'message': '없음'});
+      if (words.any((w) => w['text'] == body['text'])) return jsonReply(409, {'message': '이 카테고리에 이미 있는 단어입니다.'});
       final word = {'id': 'm${words.length + 1}', 'text': body['text'] as String};
       words.add(word);
-      return json(201, word);
+      return jsonReply(201, word);
     }
     if (path == '/app/category-words') {
-      if (listFails) return json(500, {'message': '서버 오류'});
-      return json(200, {
+      if (listFails) return jsonReply(500, {'message': '서버 오류'});
+      return jsonReply(200, {
         'items': [
           for (final (id, text) in [('w1', '가'), ('w2', '나')]) {'id': id, 'text': text, 'excluded': excluded.contains(id)},
         ],
@@ -50,23 +50,23 @@ class FakeServer {
     }
     if (path.startsWith('/app/category-words/') && req.method == 'PUT') {
       await hold?.future;
-      if (excludeFails) return json(422, {'message': '더 뺄 수 없습니다.'});
+      if (excludeFails) return jsonReply(422, {'message': '더 뺄 수 없습니다.'});
       final body = jsonDecode(req.body) as Map<String, dynamic>;
       final id = path.split('/')[3];
       body['excluded'] as bool ? excluded.add(id) : excluded.remove(id);
       return http.Response('', 204);
     }
     return switch (path) {
-      '/app/user/login' => json(200, {'accessToken': 'a', 'refreshToken': 'r'}),
-      '/app/categories' => json(200, {'items': [{'id': 'c1', 'name': '서버분야', 'wordCount': 100}]}),
-      '/app/words/draw' => json(200, {
+      '/app/user/login' => jsonReply(200, {'accessToken': 'a', 'refreshToken': 'r'}),
+      '/app/categories' => jsonReply(200, {'items': [{'id': 'c1', 'name': '서버분야', 'wordCount': 100}]}),
+      '/app/words/draw' => jsonReply(200, {
           'words': [
             {'id': 'm1', 'text': '별빛우산', 'locked': false},
             {'id': 'w1', 'text': '가', 'locked': false},
             {'id': 'w2', 'text': '나', 'locked': false},
           ],
         }),
-      _ => json(404, {'message': '없음'}),
+      _ => jsonReply(404, {'message': '없음'}),
     };
   }
 }

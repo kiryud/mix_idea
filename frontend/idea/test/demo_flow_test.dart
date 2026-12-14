@@ -9,6 +9,8 @@ import 'package:idea/services/api_service.dart';
 import 'package:idea/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/json_reply.dart';
+
 /// 뽑을 때마다 새 단어를, 만들 때마다 새 아이디어를 주는 가짜 서버. 받은 요청을 기억한다.
 class _Server {
   final draws = <Map<String, dynamic>>[];
@@ -19,33 +21,31 @@ class _Server {
       {'id': 'idea$n', 'title': '제미나이 제목$n', 'content': '제미나이 내용$n', 'words': [], 'source': 'gemini'};
 
   Future<http.Response> handle(http.Request req) async {
-    http.Response json(int status, Object body) =>
-        http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
     Map<String, dynamic> body() => jsonDecode(req.body) as Map<String, dynamic>;
     switch ((req.method, req.url.path)) {
       case ('POST', '/app/user/login'):
-        return json(200, {'accessToken': 'a', 'refreshToken': 'r'});
+        return jsonReply(200, {'accessToken': 'a', 'refreshToken': 'r'});
       case ('GET', '/app/categories'):
-        return json(200, {'items': [for (final n in [1, 2]) {'id': 'c$n', 'name': '서버분야$n', 'wordCount': 100}]});
+        return jsonReply(200, {'items': [for (final n in [1, 2]) {'id': 'c$n', 'name': '서버분야$n', 'wordCount': 100}]});
       case ('POST', '/app/words/draw'):
         draws.add(body());
         final n = draws.length;
-        return json(200, {'words': [for (var i = 1; i <= 3; i++) {'id': 'w$n-$i', 'text': '서버단어$n-$i', 'locked': false}]});
+        return jsonReply(200, {'words': [for (var i = 1; i <= 3; i++) {'id': 'w$n-$i', 'text': '서버단어$n-$i', 'locked': false}]});
       case ('POST', '/app/ideas'):
         ideas.add(body());
-        return json(201, {'idea': _idea(ideas.length)});
+        return jsonReply(201, {'idea': _idea(ideas.length)});
       case ('GET', '/app/saved-ideas'):
-        return json(200, {'items': saved});
+        return jsonReply(200, {'items': saved});
       case ('POST', '/app/saved-ideas'):
         final n = int.parse((body()['ideaId'] as String).substring(4));
         final row = {'idea': _idea(n), 'categoryName': '서버분야1', 'tiers': [], 'savedAt': '2026-12-14T00:00:0${n}Z'};
         saved.insert(0, row);
-        return json(201, {'saved': row, 'created': true});
+        return jsonReply(201, {'saved': row, 'created': true});
       case ('DELETE', final path) when path.startsWith('/app/saved-ideas/'):
         saved.removeWhere((s) => path.endsWith(s['idea']['id'] as String));
         return http.Response('', 204);
       default:
-        return json(404, {'message': '없음'});
+        return jsonReply(404, {'message': '없음'});
     }
   }
 }

@@ -10,6 +10,8 @@ import 'package:idea/services/api_service.dart';
 import 'package:idea/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/json_reply.dart';
+
 /// 저장 API를 흉내 내는 서버. 로그인한 아이디별로 기록을 따로 둔다.
 class _Server {
   bool hasApi = true;
@@ -19,31 +21,29 @@ class _Server {
   List<Map<String, dynamic>> get mine => saved.putIfAbsent(user, () => []);
 
   Future<http.Response> handle(http.Request req) async {
-    http.Response json(int status, Object body) =>
-        http.Response.bytes(utf8.encode(jsonEncode(body)), status, headers: {'content-type': 'application/json'});
     final path = req.url.path;
     if (path == '/app/user/login') {
       user = jsonDecode(req.body)['id'] as String;
-      return json(200, {'accessToken': 'a', 'refreshToken': 'r'});
+      return jsonReply(200, {'accessToken': 'a', 'refreshToken': 'r'});
     }
     if (path == '/app/categories') {
-      return json(200, {'items': [{'id': 'c1', 'name': '동물', 'wordCount': 100}]});
+      return jsonReply(200, {'items': [{'id': 'c1', 'name': '동물', 'wordCount': 100}]});
     }
     if (path == '/app/words/draw') {
-      return json(200, {'words': [for (final w in ['가', '나', '다']) {'id': w, 'text': w, 'locked': false}]});
+      return jsonReply(200, {'words': [for (final w in ['가', '나', '다']) {'id': w, 'text': w, 'locked': false}]});
     }
     if (path == '/app/ideas') {
-      return json(201, {'idea': {'id': 'made', 'title': '만든 것', 'content': '내용', 'words': [], 'source': 'gemini'}});
+      return jsonReply(201, {'idea': {'id': 'made', 'title': '만든 것', 'content': '내용', 'words': [], 'source': 'gemini'}});
     }
-    if (!path.startsWith('/app/saved-ideas') || !hasApi) return json(404, {'code': 1102, 'message': '없음'});
-    if (failWith != null) return json(failWith!, {'message': '서버 고장'});
-    if (req.method == 'GET') return json(200, {'items': mine});
+    if (!path.startsWith('/app/saved-ideas') || !hasApi) return jsonReply(404, {'code': 1102, 'message': '없음'});
+    if (failWith != null) return jsonReply(failWith!, {'message': '서버 고장'});
+    if (req.method == 'GET') return jsonReply(200, {'items': mine});
     if (req.method == 'DELETE') {
       mine.removeWhere((s) => s['idea']['id'] == req.url.pathSegments.last);
       return http.Response('', 204);
     }
     final body = jsonDecode(req.body);
-    if (body['ideaId'] == 'missing') return json(404, {'code': 1102, 'message': '없는 아이디어'});
+    if (body['ideaId'] == 'missing') return jsonReply(404, {'code': 1102, 'message': '없는 아이디어'});
     final row = {
       'idea': {
         'id': body['ideaId'],
@@ -59,7 +59,7 @@ class _Server {
       'savedAt': '2026-12-14T00:00:00Z',
     };
     mine.insert(0, row);
-    return json(201, {'saved': row, 'created': true});
+    return jsonReply(201, {'saved': row, 'created': true});
   }
 }
 
