@@ -357,7 +357,7 @@ class ApiService {
   Future<IdeaItem> createIdea({
     required String categoryId,
     required String categoryName,
-    required List<String> wordIds,
+    required List<WordItem> words,
     String direction = '',
   }) async {
     final res = await _request(
@@ -366,26 +366,23 @@ class ApiService {
       auth: true,
       body: {
         'categoryId': categoryId,
-        'wordIds': wordIds,
+        'wordIds': words.map((w) => w.id).toList(),
         'direction': direction,
       },
     );
     final ideaData = res['idea'] as Map<String, dynamic>? ?? res;
-    return IdeaItem.fromJson(ideaData, categoryName: categoryName);
+    return IdeaItem.fromJson(ideaData, categoryName: categoryName, drawn: words);
   }
 
   // 7. 아이디어 재조합 (다시 만들기)
-  Future<IdeaItem> recombineIdea({
-    required String ideaId,
-    required String categoryName,
-  }) async {
+  Future<IdeaItem> recombineIdea(IdeaItem original) async {
     final res = await _request(
-      '/app/ideas/$ideaId/recombine',
+      '/app/ideas/${original.id}/recombine',
       method: 'POST',
       auth: true,
     );
     final ideaData = res['idea'] as Map<String, dynamic>? ?? res;
-    return IdeaItem.fromJson(ideaData, categoryName: categoryName);
+    return IdeaItem.fromJson(ideaData, categoryName: original.categoryName, drawn: original.words);
   }
 
   // 8. 분야별 후속 가이드 조회/생성
